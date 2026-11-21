@@ -1,0 +1,293 @@
+# PRD Implementation Checklist — MirKasir (Flutter)
+
+Acuan: [docs/03-prd-kasir-mobile-flutter.md](docs/03-prd-kasir-mobile-flutter.md) (v0.1, 3 Nov 2026)
+Terakhir diperbarui: 15 November 2026
+
+**Tanda**
+
+- `[x]` selesai dan sudah dicek
+- `[~]` sebagian: tampilan ada, tetapi masih data contoh atau belum tersambung API
+- `[ ]` belum dikerjakan
+- 🔒 menunggu keputusan · 💡 usulan di luar PRD (belum disetujui sebagai ketentuan bisnis)
+
+> **Kondisi saat ini:** aplikasi masih prototipe tampilan. Semua data berasal dari
+> `lib/data/mock/`. Belum ada satu pun pemanggilan API Laravel, penyimpanan token,
+> role/permission, kamera scanner, atau printer. Tampilan sekarang juga akan diganti
+> lewat redesign (lihat bagian 9), jadi tanda `[~]` berarti "alurnya sudah terbukti
+> bisa dijalankan", bukan "desainnya final".
+
+---
+
+## Ringkasan progres
+
+| Bagian | Selesai | Sebagian | Belum |
+|---|---|---|---|
+| Mode Kasir (POS-01 s/d POS-10) | 0 | 10 | 0 |
+| Mode Gudang (GDG-01 s/d GDG-05) | 0 | 3 | 2 |
+| Aturan sistem PRD §2 | 1 | 1 | 2 |
+| Kasus gagal PRD §5 | 0 | 1 | 4 |
+| Integrasi API PRD §6 (13 endpoint) | 0 | 0 | 13 |
+| Kebutuhan non-fungsional PRD §7 | 2 | 2 | 3 |
+| Redesign (5 fase) | 3 | 1 | 1 |
+
+---
+
+## 1. Mode Kasir (PRD §4.1)
+
+### POS-01 Login staf — `[~]`
+- [x] Layar login: email/username + kata sandi, validasi di bawah field, tombol tampil/sembunyikan sandi
+- [x] `POST /auth/login` (username atau email + kode perangkat), token di `flutter_secure_storage` (`lib/data/auth/`, 20 Nov 2026)
+- [x] `GET /me` saat aplikasi dibuka; tanpa sinyal tetap masuk dengan sesi tersimpan
+- [x] Mode menyesuaikan peran: kasir → Kasir, gudang → Gudang, owner/admin → keduanya
+- [~] Penjaga route: splash mengarahkan ke login/beranda (belum ada redirect per route)
+- [x] Keluar: `POST /auth/logout` + hapus token (tetap keluar walau server tak terjangkau)
+- [x] Sesi yang dicabut (401) → otomatis kembali ke layar masuk dengan pemberitahuan
+- [ ] **Kriteria PRD:** staf nonaktif tidak bisa masuk
+
+### Buka toko: sinkron awal hari — `[ ]` (keputusan pemilik, di luar PRD)
+- [ ] Layar "Buka toko" setelah login bila hari ini belum sinkron
+- [ ] `GET /sync/catalog` lengkap dengan progres; header `X-Device-Code`
+- [ ] Tanpa sinyal: pesan jelas + "Coba lagi"; penjualan belum bisa dimulai
+- [ ] Status "Tersinkron HH.MM" di dashboard; "Sinkron ulang" di pengaturan
+- [ ] Transaksi offline setelah sinkron pagi; tombol "Sinkron sekarang"; tanda "Belum terkirim" di riwayat dan struk
+- [ ] `POST /sync/transactions`: hasil per nota (terkirim, sudah ada, ditolak)
+
+### POS-02 Pencarian dan scan produk — `[~]`
+- [x] Cari nama, merek, barcode (data contoh)
+- [~] Layar scan: bingkai bidik + input barcode manual; kamera masih simulasi
+- [ ] `mobile_scanner` terpasang di Android + izin kamera di `AndroidManifest`
+- [~] Layar Jual memuat produk asli dari `GET /products` publik (19 Nov 2026: nama, harga, kategori, foto; `lib/data/catalog/`, `CatalogCubit`). Belum ada: stok asli, satuan karung/kg, barcode, harga grosir (semua dari `/sync/catalog` setelah login) dan cache offline (Drift)
+- [ ] **Kriteria PRD:** produk ditemukan dalam hitungan detik (belum bisa diukur tanpa data asli)
+
+### POS-03 Keranjang penjualan — `[~]`
+- [x] Tambah barang, pilih satuan (karung/kg), catatan per item, hapus dengan "Batalkan"
+- [~] Atur jumlah: hanya tombol − dan +. **Belum bisa mengetik jumlah** (37,5 kg = 73 ketukan)
+- [x] Pratinjau total berubah langsung
+- [ ] Keranjang selamat saat aplikasi ditutup atau login ulang (sekarang hanya di memori)
+- [ ] Pencegahan jumlah melebihi stok
+
+### POS-04 Harga — `[~]`
+- [x] Harga mengikuti satuan (data contoh)
+- [ ] Harga langganan sesuai pelanggan — ⏸ **ditunda pemilik** (20 Nov 2026). Tipe `langganan` sudah ada di `product_prices`, belum dipakai kasir
+- [ ] Ubah harga hanya dengan izin 🔒 (PRD Q3)
+- [ ] **Kriteria PRD:** total final selalu dari Laravel (struk sekarang memakai hitungan lokal)
+
+### POS-05 Pelanggan — `[~]`
+- [x] Pilih pelanggan atau "Pelanggan umum", cari nama/nomor HP
+- [~] Tambah pelanggan cepat (tersimpan lokal saja)
+- [ ] `GET /customers`, `POST /customers` — 🛠 backend belum punya tabel/model pelanggan → prompt `docs/07` §1
+- [ ] Pelanggan ikut `GET /sync/catalog` (untuk offline) → prompt `docs/07` §3
+- [ ] Sementara (20 Nov 2026): pemilih pelanggan **disembunyikan** di alur jual, nota = "Umum"
+- [ ] **Kriteria PRD:** pelanggan baru muncul di Filament dan toko online
+
+### POS-06 Pembayaran — `[~]`
+- [x] Tunai dengan hitung kembalian + numpad + nominal cepat
+- [x] Transfer / QRIS manual dengan konfirmasi "dana sudah masuk"
+- [x] Bayar sebagian (sisa jadi bon; hanya untuk pelanggan terdaftar)
+- [x] Bon/piutang dengan konfirmasi; diblokir untuk pelanggan umum 🔒 (PRD Q4)
+- [x] Tombol simpan tidak bisa ditekan dua kali
+- [ ] `POST /pos/transactions` dengan `Idempotency-Key`; kirim ID produk, satuan, jumlah, pelanggan, pembayaran (tanpa harga)
+- [ ] **Kriteria PRD:** pembayaran dan sisa piutang tercatat di profil pelanggan
+- [ ] Bon/piutang + bayar sebagian + pelunasan — ⏸ **ditunda pemilik** (20 Nov 2026). Backend hanya terima tunai (≥ total), transfer, QRIS
+- [x] Opsi **Bon dan bayar sebagian disembunyikan** di alur jual selama ditunda
+
+### POS-07 Struk — `[~]`
+- [ ] Kepala struk dari server (nama toko, alamat, telepon, catatan kaki) → prompt `docs/07` §2
+- [x] Tampilan struk: nomor, item, total, pembayaran, kembalian/sisa
+- [ ] Cetak ke printer thermal Bluetooth (paket ESC/POS) 🔒 (PRD Q1)
+- [ ] Izin Bluetooth di `AndroidManifest`
+- [ ] Kirim lewat WhatsApp
+- [~] Pengaturan printer: tampilan ada, koneksi simulasi
+
+### POS-08 Riwayat transaksi — `[~]`
+- [x] Daftar transaksi hari ini, cari nota/pelanggan, detail
+- [ ] `GET /pos/transactions`
+- [ ] Cetak ulang
+- [ ] **Kriteria PRD:** cetak ulang tidak membuat transaksi baru
+- [ ] Ringkasan hari ini untuk Beranda (total, jumlah nota, per metode, per jam) → prompt `docs/07` §2
+
+### POS-09 Pesanan online — `[~]`
+- [x] Daftar pesanan, filter status, detail, ubah status dengan "Batalkan"
+- [ ] `GET /pos/orders`, `PATCH /pos/orders/{id}/status` — 🔒 menunggu checkout toko online (PRD 02) membuat pesanan; backend belum punya model pesanan
+- [ ] Konfirmasi serah terima yang tercatat di server
+- [ ] **Kriteria PRD:** status terlihat oleh pelanggan dan admin
+
+### POS-10 Cek stok — `[~]`
+- [x] Cari produk, lihat stok, filter
+- [ ] `GET /stock/{barcode}`
+- [ ] **Kriteria PRD:** angka sama dengan Filament
+
+---
+
+## 2. Mode Gudang (PRD §4.2)
+
+- [ ] **Dashboard Gudang** (belum ada; fitur gudang masih diselipkan di tab "Stok")
+- [ ] **Mode switcher** untuk pengguna yang punya izin dua mode
+
+### GDG-01 Scan dan cek barang — `[~]`
+- [x] Pemindai gudang sendiri (`/gudang/scan`, mobile_scanner + ketik manual): barcode dikenal → detail barang
+- [x] Halaman detail barang: foto, barcode per kemasan, stok (`/barang/:id`) — Kelola barang, `docs/06-ux-kelola-barang.md`
+
+### GDG-02 Terima barang — `[ ]`
+- [ ] Pilih pembelian dari pemasok
+- [ ] Konfirmasi jumlah diterima → `POST /stock/receive`
+- [ ] **Kriteria PRD:** stok bertambah dan tercatat di `inventory_movements`
+
+### GDG-03 Koreksi stok — `[~]`
+- [x] Lembar Koreksi ± (Tambah/Kurangi, per kemasan, alasan wajib, stok tidak boleh minus)
+- [x] `POST /stock/adjust` dengan `Idempotency-Key`
+- [x] **Kriteria PRD:** tercatat dengan pengguna dan alasan (server)
+
+### GDG-04 Stok opname — `[~]`
+- [x] Input hitung fisik, perbandingan dengan sistem, progres, konfirmasi ajukan
+- [x] Hitung dalam karung + kg lepasan (lembar Isi hasil hitung di Kelola barang)
+- [x] `POST /stock/opname` dengan `expected_base_qty` + `Idempotency-Key`
+- [x] ~~Penyesuaian menunggu persetujuan admin~~ → keputusan pemilik 20 Nov 2026: **langsung berlaku**, alasan wajib, tercatat
+- [ ] Layar opname massal lama (`/stock/opname`) masih data contoh
+
+### GDG-05 Daftarkan barcode — `[x]`
+- [x] Scan barcode baru → pilih barang + kemasan → `PUT /product-units/{id}/barcode`; bentrok → dialog pemilik
+- [x] Scan dari detail barang langsung ke kemasan tertentu; ganti barcode minta konfirmasi
+- [x] Tambahan: foto barang dari kamera/galeri → `POST /products/{id}/images` dengan progres
+
+---
+
+## 3. Aturan sistem (PRD §2)
+
+- [x] Tidak ada koneksi langsung ke database atau Supabase (belum ada jaringan sama sekali)
+- [~] Perhitungan resmi di Laravel — pratinjau sudah diberi label "perkiraan", tetapi struk masih memakai hitungan lokal
+- [ ] Klien tidak mengirim harga — pengiriman transaksi belum dibuat
+- [ ] Harga beli tidak pernah sampai ke aplikasi — **`costPrice` masih ada di `lib/data/models/product_model.dart`** (model Hive, tidak dipakai tampilan)
+
+## 4. Kasus gagal (PRD §5)
+
+- [ ] Stok tidak cukup (`STOK_TIDAK_CUKUP`): tampilkan produk bermasalah dan stok tersedia
+- [ ] Sinyal putus: coba ulang dengan `Idempotency-Key` yang sama + status "menunggu konfirmasi server"
+- [ ] Harga berubah: tampilkan selisih sebelum cetak struk
+- [~] Printer tidak terhubung: transaksi tetap tersimpan (baru berupa pesan singkat; cetak ulang belum ada)
+- [ ] Sesi kedaluwarsa: login ulang tanpa kehilangan keranjang
+
+## 5. Integrasi API (PRD §6)
+
+Kotak centang = sudah dipakai aplikasi ini. Kolom "Backend" diambil dari
+`mirshop-dashboard/PRD-IMPLEMENTATION-CHECKLIST.md` (dibaca 15 Nov 2026).
+
+| Endpoint | Aplikasi | Backend |
+|---|---|---|
+| `POST /login` | [ ] | Siap (Sanctum: login, profil, logout) |
+| `GET /me` | [ ] | Siap |
+| `GET /products` | [x] | Publik, dipakai layar Jual (stok hanya tersedia/habis) |
+| `POST /pos/transactions` | [ ] | Siap, wajib `Idempotency-Key` |
+| `GET /pos/transactions` | [ ] | Siap (+ detail dan batal) |
+| `GET /pos/orders` | [ ] | Belum |
+| `PATCH /pos/orders/{id}/status` | [ ] | Belum |
+| `GET /customers` | [ ] | Belum |
+| `POST /customers` | [ ] | Belum |
+| `GET /stock/{barcode}` | [ ] | Siap, dibuat sebagai `GET /barcode/{barcode}` |
+| `POST /stock/receive` | [ ] | Belum |
+| `POST /stock/adjust` | [ ] | Belum |
+| `POST /stock/opname` | [ ] | Belum |
+
+Fakta backend yang mengikat aplikasi ini:
+- Format error seragam: `{code, message, details|errors}`; `STOK_TIDAK_CUKUP` dikirim sebagai 422.
+- Stok desimal dalam satuan dasar; `product_units.conversion_qty` (1 karung = N kg); `allow_decimal_qty` menentukan boleh tidaknya jumlah pecahan.
+- Kirim ulang dengan `Idempotency-Key` yang sama mengembalikan nota yang sama; kunci sama dengan isi berbeda ditolak (409).
+
+Pekerjaan pendukung:
+- [ ] API client (`dio`): base URL, timeout, sisipan token, log mode debug
+- [ ] Pemetaan kode error Laravel ke pesan bahasa Indonesia (format sudah diketahui, lihat di atas)
+- [ ] Konfigurasi environment (dev/staging/prod) 🔒
+- [ ] Model data dari JSON (`fromJson`)
+
+## 6. Kebutuhan non-fungsional (PRD §7)
+
+- [x] Bahasa Indonesia di seluruh tampilan
+- [x] Tidak memakai `supabase_flutter`
+- [~] Tombol besar, nyaman satu tangan — target sentuh sudah ≥48dp; pencarian di layar Jual masih di atas, di luar jangkauan jempol
+- [~] Pesan kesalahan jelas — ada untuk validasi form dan barcode tak dikenal; belum ada untuk kesalahan server
+- [ ] Alur penjualan sesedikit mungkin ketukan — penjualan tunai paling sederhana masih 7 ketukan
+- [ ] Token di penyimpanan aman perangkat
+- [ ] Tidak ada transaksi ganda (idempotensi)
+
+Sudah dicek di luar PRD:
+- [x] Semua 17 layar tampil tanpa meluber di HP 360dp dengan teks diperbesar 130% (widget test)
+- [x] `flutter analyze` bersih; 20 widget test lulus
+- [x] Aplikasi selalu terang dengan teks besar (permintaan pemilik: staf lanjut usia)
+
+## 7. Teknologi (PRD §8)
+
+- [x] Flutter + `go_router`
+- [ ] 🔒 State management — **ditunda sampai API siap** (keputusan 15 Nov 2026). Sementara: `ChangeNotifier` di `lib/data/mock/cart_controller.dart`
+- [ ] `dio` — ada di pubspec, belum dipakai
+- [ ] `mobile_scanner` — ada di pubspec, belum dipakai
+- [ ] `flutter_secure_storage` — belum terpasang
+- [ ] Paket ESC/POS — `blue_thermal_printer` ada di pubspec, belum dipakai; menunggu model printer
+- [ ] Putuskan nasib `hive`, `hive_flutter`, `sentry_flutter`, `equatable`, `flutter_bloc` (terpasang, tidak dipakai tampilan)
+
+## 8. Pembersihan dan rilis
+
+- [ ] Hapus `costPrice` dari `ProductModel`
+- [ ] 🔒 Nasib model Hive transaksi (`isSynced`): tergantung keputusan offline (lihat bagian 11)
+- [ ] Satukan dua model produk (`Product` contoh dan `ProductModel` Hive)
+- [ ] Pisahkan komponen bersama dari data contoh (`core/widgets` masih mengimpor `data/mock`)
+- [ ] Hapus `hs_err_pid18272.log` dan `replay_pid18272.log` di root (log crash JVM)
+- [ ] Ganti `applicationId` dari `com.example.mirkasir`
+- [ ] Label aplikasi "MirKasir" (sekarang `mirkasir`), ikon, splash native
+- [ ] Kunci tanda tangan Android + build rilis
+- [ ] Uji di HP Android sungguhan: kamera, printer Bluetooth
+
+## 9. Redesign (brief 15 Nov 2026)
+
+- [x] **Phase 1 — Audit** (skor teknis 10/20, heuristik 23/40)
+- [x] **Phase 2 — Art direction**: Opsi B dengan warna logo MIR (hijau `#087b3a`, emas `#eba73a`), Mode Gudang berwarna sama — `docs/design/art-direction.md`, `docs/design/opsi-b.html`
+- [x] **Phase 3 — Design system**: `docs/design/design-system.md`
+- [x] **Gaya Soft UI** disetujui 18 Nov 2026 (`docs/design/soft-ui.html`): kanvas `#EAF0E8`, kartu `#FBFCFA` bergaris, hijau `#0F6B3A`, emas `#EBA73A`, radius kartu 24, dock pil melayang dengan tombol tengah Jual/Scan, header hijau besar dihapus
+- [~] **Phase 4 — Implementasi** bertahap:
+  - [x] 1. Fondasi: token (`lib/core/design/tokens/`), tema (`mir_theme.dart`), huruf Figtree dibundel
+  - [x] 2. Komponen bersama gelombang pertama (`lib/core/design/widgets/`) + galeri `/design`
+  - [ ] 3. Login dan Buka toko
+  - [~] 4. Pemilih mode dan navigasi per mode (jalan; izin dari Laravel belum)
+  - [x] 5. Beranda Kasir (Soft UI, grafik per jam = usulan)
+  - [~] 6. Alur jual: layar Jual sudah Soft UI (daftar produk, jumlah di baris); nota, pembayaran, struk masih susunan lama
+  - [ ] 7. Halaman Kasir lain (pesanan, riwayat, cek stok)
+  - [x] 8. Beranda Gudang (Soft UI, cincin opname = usulan)
+  - [ ] 9. Alur gudang (scan, terima, koreksi, opname, barcode)
+  - [ ] 10. Tablet
+- [ ] **Phase 5 — Validasi**
+
+Keputusan yang sudah diambil:
+- Mode Kasir **punya dashboard** (bukan langsung ke layar Jual)
+- Fitur di luar PRD **dipertahankan sebagai usulan bertanda** (lihat bagian 10)
+- Satu aplikasi, satu autentikasi, satu design system, dua mode
+- Identitas visual **mengikuti toko online MIR** (`mirshop_app`): hijau `#1e513c`, marun spanduk `#8a2d35`, krem, huruf Geist
+- Perangkat target: HP Android dan tablet Android di meja kasir (Windows hanya untuk pengembangan)
+- Fakta produk untuk desain dicatat di `PRODUCT.md`
+- **Buka toko wajib online** untuk sinkron semua data (15 Nov 2026)
+
+## 10. Usulan di luar PRD 💡
+
+Semua butir ini ada di prototipe tetapi tidak disebut PRD. Belum menjadi ketentuan bisnis.
+Kategori produk tidak masuk daftar ini: backend dan toko online sudah punya kategori.
+
+- 💡 Kartu "Penjualan hari ini" (total, tunai, bon) di dashboard kasir — terdekat di PRD: "tutup kasir harian" (fase 5)
+- 💡 Ambang "stok menipis" per produk
+- 💡 Label pesanan "Diantar / Ambil di toko"
+- 💡 Saklar "Cetak otomatis" setelah transaksi tersimpan
+- 💡 Tombol "Muat ulang data produk"
+- 💡 Nomor rekening toko di layar bayar transfer (sekarang angka contoh)
+
+## 11. Pertanyaan terbuka (PRD §10 + temuan audit)
+
+- [x] Sinkron awal hari: **wajib online saat buka toko** (keputusan pemilik, 15 Nov 2026)
+- [x] Setelah sinkron pagi **transaksi boleh offline**, dikirim lewat tombol Sinkron (keputusan pemilik, 15 Nov 2026). Ini menggantikan larangan offline di brief redesign §9.3
+- [ ] 🔒 Penyimpanan lokal untuk nota offline: Drift (usulan PRD §8) atau Hive (sudah terpasang)
+- [ ] 🔒 Aturan nota offline mengikuti backend? (nomor nota dari HP `K01-YYYYMMDD-####`, tanda "Harga beda" dan "Stok minus")
+
+- [ ] 🔒 Q1 Printer thermal: 58 mm atau 80 mm, Bluetooth atau USB, model apa
+- [ ] 🔒 Q2 Sinyal di toko dan gudang stabil, atau offline perlu dimajukan
+- [ ] 🔒 Q3 Kasir boleh mengubah harga? Batasnya berapa
+- [ ] 🔒 Q4 Bon/piutang dipakai? Siapa yang boleh memberi bon
+- [ ] 🔒 Q5 Satu HP dipakai bergantian? Perlu ganti akun cepat
+- [ ] 🔒 API Laravel sudah bisa dipakai, atau perlu server tiruan dulu
+- [ ] 🔒 Bentuk data izin dari `GET /me` (menentukan mode switcher dan menu)
+- [x] Endpoint untuk GDG-05 (daftarkan barcode) — dibuat di mirshop-dashboard 20 Nov 2026

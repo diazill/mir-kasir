@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'core/routes/app_router.dart';
+import 'core/design/theme/mir_theme.dart';
+import 'data/api/mir_api.dart';
+import 'data/auth/auth_service.dart';
+import 'data/auth/session.dart';
+import 'data/auth/session_cubit.dart';
+import 'data/catalog/catalog_cubit.dart';
+import 'data/catalog/catalog_source.dart';
+import 'data/models/product_model.dart';
+import 'data/models/cart_item_model.dart';
+import 'data/models/transaction_model.dart';
+import 'data/warehouse/demo_warehouse_service.dart';
+import 'data/warehouse/warehouse_cubit.dart';
+import 'data/warehouse/warehouse_service.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID');
+
+  await Hive.initFlutter();
+  Hive.registerAdapter(ProductModelAdapter());
+  Hive.registerAdapter(CartItemModelAdapter());
+  Hive.registerAdapter(TransactionModelAdapter());
+
+  // Sentry dinonaktifkan sementara (lihat docs/checklist-prd-03.md).
+  runApp(const MirKasirApp());
+}
+
+/// `--dart-define=MIR_DEMO=true`: pakai data contoh dan login palsu, tanpa internet.
+const kMirDemo = bool.fromEnvironment('MIR_DEMO');
+
+/// Akar aplikasi. Semua layanan memakai satu [MirApi] bersama supaya token
+/// login ikut terkirim ke katalog, gudang, dan kasir.
+/// Parameter diisi oleh tes; kosong = API Laravel (atau demo bila MIR_DEMO).
+class MirKasirApp extends StatefulWidget {
+  const MirKasirApp({super.key, this.catalog, this.auth, this.sessionStore, this.warehouse});
+
+  final CatalogSource? catalog;
+  final AuthService? auth;
+  final SessionStore? sessionStore;
+  final WarehouseService? warehouse;
+
+  @override
+  State<MirKasirApp> createState() => _MirKasirAppState();
+}
+
+class _MirKasirAppState extends State<MirKasirApp> {
+  late final MirApi _api = MirApi();
+  late final CatalogSource _catalog =
+      widget.catalog ?? (kMirDemo ? const MockCatalogSource() : PublicCatalogSource(_api));
+  late final AuthService _auth = widget.auth ?? (kMirDemo ? const DemoAuthService() : ApiAuthService(_api));
+  late final SessionStore _store = widget.sessionStore ?? (kMirDemo ? MemorySessionStore() : SecureSessionStore());
+  late final WarehouseService _warehouse =
+      widget.warehouse ?? (kMirDemo ? DemoWarehouseService() : ApiWarehouseService(_api));
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: _api),
+        RepositoryProvider<WarehouseService>.value(value: _warehouse),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => SessionCubit(auth: _auth, store: _store, api: _api),
+          ),
+          BlocProvider(create: (_) => CatalogCubit(_catalog)..load()),
+          // Dimuat saat layar Kelola barang pertama kali dibuka.
+          BlocProvider(create: (_) => WarehouseCubit(_warehouse)),
+        ],
+        child: MaterialApp.router(
+          title: 'MirKasir',
+          debugShowCheckedModeBanner: false,
+          // Selalu terang: mudah dibaca di toko dan untuk pengguna lanjut usia.
+          theme: MirTheme.light,
+          themeMode: ThemeMode.light,
+          routerConfig: AppRouter.router,
+        ),
+      ),
+    );
+  }
+}

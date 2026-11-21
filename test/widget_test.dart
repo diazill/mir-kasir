@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:mirkasir/core/app_mode.dart';
+import 'package:mirkasir/core/design/widgets/mir_shell.dart';
+import 'package:mirkasir/core/routes/app_router.dart';
+import 'package:mirkasir/core/design/theme/mir_theme.dart';
+import 'package:mirkasir/data/api/mir_api.dart';
+import 'package:mirkasir/data/auth/auth_service.dart';
+import 'package:mirkasir/data/auth/session.dart';
+import 'package:mirkasir/data/auth/session_cubit.dart';
+import 'package:mirkasir/data/catalog/catalog_cubit.dart';
+import 'package:mirkasir/data/catalog/catalog_source.dart';
+import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
+import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
+import 'package:mirkasir/data/warehouse/warehouse_service.dart';
+import 'package:mirkasir/data/mock/cart_controller.dart';
+import 'package:mirkasir/data/mock/mock_data.dart';
+import 'package:mirkasir/main.dart';
+
+/// Layar membaca produk dari CatalogCubit; di tes pakai data contoh, tanpa internet.
+Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
+  create: (_) => DemoWarehouseService(delay: Duration.zero),
+  child: MultiBlocProvider(
+    providers: [
+      BlocProvider(
+        create: (_) => SessionCubit(
+          auth: const DemoAuthService(),
+          store: MemorySessionStore(
+            session: const Session(
+              token: 'demo',
+              user: StaffUser(id: 1, name: 'Rina Nur', role: 'owner'),
+            ),
+          ),
+          api: MirApi(),
+        )..restore(),
+      ),
+      BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())..load()),
+      BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))),
+    ],
+    child: child,
+  ),
+);
+
+Future<void> _settle(WidgetTester t) async {
+  await t.pump(const Duration(seconds: 1));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('login, jual, bayar tunai, struk', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MirKasirApp(
+        catalog: const MockCatalogSource(),
+        auth: const DemoAuthService(),
+        sessionStore: MemorySessionStore(),
+        warehouse: DemoWarehouseService(delay: Duration.zero),
+      ),
+    );
+    expect(find.text('MirKasir'), findsOneWidget);
+    await _settle(tester);
+
+    // Login: validasi lalu masuk
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pump();
+    expect(find.text('Isi username atau email.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'kasir');
+    await tester.enterText(find.byType(TextFormField).at(1), 'rahasia');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await _settle(tester);
+    expect(find.text('Mulai jual'), findsOneWidget);
+
+    // Tab Jual, tambah produk pertama
+    await tester.tap(find.byTooltip('Jual'));
+    await _settle(tester);
+    await tester.tap(find.text('Bekatul'));
+    await _settle(tester);
+    await tester.tap(find.textContaining('Tambah · '));
+    await _settle(tester);
+    expect(find.textContaining('lihat nota'), findsOneWidget);
+
+    // Keranjang -> pembayaran -> tunai
+    await tester.tap(find.textContaining('lihat nota'));
+    await _settle(tester);
+    await tester.tap(find.text('Lanjut ke pembayaran'));
+    await _settle(tester);
+    await tester.tap(find.text('Lanjut · Tunai'));
+    await _settle(tester);
+    await tester.tap(find.text('Uang pas'));
+    await tester.pump();
+    await tester.tap(find.text('Simpan transaksi'));
+    await _settle(tester);
+    expect(find.text('Transaksi tersimpan'), findsOneWidget);
+  });
+
+  // Semua layar harus tampil tanpa meluber di HP kecil dengan teks 130%.
+  for (final path in [
+    '/login',
+    '/design',
+    '/home',
+    '/sell',
+    '/orders',
+    '/history',
+    '/stock',
+    '/stock?filter=menipis',
+    '/scanner',
+    '/cart',
+    '/checkout',
+    '/checkout/cash',
+    '/checkout/transfer',
+    '/receipt',
+    '/settings',
+    '/stock/opname',
+    '/stock/receive',
+    '/stock/barcode',
+  ]) {
+    testWidgets('layar $path tampil rapi (360dp, teks 130%)', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3; // 360 x 780 dp
+      addTearDown(tester.view.reset);
+
+      final cart = CartController.instance..clear();
+      cart.add(products[0], products[0].mainUnit, 2);
+      cart.add(products[6], products[6].units[1], 1.5);
+      cart.setCustomer(customers.first);
+      if (path == '/receipt') await tester.runAsync(() => cart.submit(paid: 2000000));
+      if (path == '/checkout/transfer') cart.setMethod(PayMethod.qris);
+
+      final router = AppRouter.create();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        _withCatalog(
+          MaterialApp.router(
+            theme: MirTheme.light,
+            routerConfig: router,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+          ),
+        ),
+      );
+      // Mulai dari layar netral supaya sisa layar test sebelumnya tidak ikut terbangun.
+      router.go(path);
+      // Bukan pumpAndSettle: layar scanner punya animasi berulang.
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      // Lepas layar supaya timer (mis. splash) tidak tertinggal.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+
+  testWidgets('beranda Mode Gudang tampil rapi dan navigasinya berganti', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(() => appMode.value = MirAppMode.kasir);
+
+    final router = AppRouter.create();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      _withCatalog(
+        MaterialApp.router(
+          theme: MirTheme.light,
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    router.go('/home');
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Mulai jual'), findsOneWidget);
+
+    // Pindah mode lewat pil di kepala.
+    await tester.tap(find.text('Kasir').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gudang'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cek barang di rak'), findsOneWidget);
+    expect(find.byTooltip('Opname'), findsOneWidget);
+    expect(find.byTooltip('Jual'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('geser ke kiri/kanan memindah tab, geser di chip tetap menggulir', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final router = AppRouter.create();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_withCatalog(MaterialApp.router(theme: MirTheme.light, routerConfig: router)));
+    router.go('/home');
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(router.state.uri.path, '/home');
+
+    // Jari ke kiri di area beranda -> tab berikutnya (Pesanan).
+    await tester.fling(find.text('Siap melayani pembeli'), const Offset(-250, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/orders');
+
+    // Jari ke kanan -> kembali ke Beranda.
+    await tester.fling(find.text('Pesanan online'), const Offset(250, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/home');
+
+    // Geser di atas chip kategori -> chip menggulir, tab tidak berubah.
+    router.go('/sell');
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Semua'), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/sell');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+}

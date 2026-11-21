@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirKasir — Rancangan Kelola barang</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eaf0e8;--card:#fbfcfa;--line:#d9e3d6;--ink:#13251a;--mut:#4a5b50;
+  --g:#0f6b3a;--g2:#0b5a30;--gs:#dcebdf;--gs2:#c9dfcd;--gold:#eba73a;--ongold:#2a1a00;--mar:#8a2d35;
+  --okT:#1d6a3c;--okB:#e3f3e8;--wT:#8a5200;--wB:#fdefd3;--dT:#9b1c1c;--dB:#fbe4e2;--bone:#e1e8de;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#dfe5dc;color:var(--ink);font:400 16px/1.45 Figtree,system-ui,sans-serif;padding:32px 28px 60px}
+h1{font-size:28px;font-weight:800}
+.lead{max-width:1100px;margin:6px 0 22px;color:#3d4a42;font-size:17px}
+.row{display:flex;gap:26px;overflow-x:auto;padding:4px 4px 16px;flex-wrap:wrap}
+figure{flex:none;width:410px}
+figcaption{margin-top:14px;font-weight:700;text-align:center;padding:0 8px}
+figcaption small{display:block;font-weight:400;color:#3d4a42;font-size:15px;margin-top:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.phone{width:390px;height:844px;margin:10px;border-radius:40px;overflow:hidden;position:relative;display:flex;flex-direction:column;
+  box-shadow:0 0 0 10px #f6f8f5,0 0 0 11px #cfd8cc,0 30px 50px -30px rgba(0,0,0,.35);background:var(--bg);font-variant-numeric:tabular-nums}
+.sb{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-weight:600;font-size:14px;flex:none}
+.body{flex:1;padding:6px 16px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px}
+.hd{display:flex;align-items:flex-start;gap:10px;padding:4px 4px 2px}
+.hd small{display:block;color:var(--mut);font-size:14px}
+.hd h2{font-size:26px;font-weight:800;line-height:1.15}
+.hd .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{height:40px;padding:0 14px 0 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--gs);color:var(--g2);display:grid;place-items:center;font-weight:800;border:1px solid var(--gs2)}
+.back{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
+.tag{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:12px;background:var(--gs);color:var(--g2);font-weight:700;font-size:14px}
+.tag svg{width:18px;height:18px}
+.btn{height:52px;padding:0 18px;border-radius:999px;background:var(--gold);color:var(--ongold);font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.g{background:var(--g);color:#fff}
+.btn.o{background:var(--card);color:var(--g2);border:1.5px solid var(--gs2)}
+.btn.sm{height:42px;font-size:15px;padding:0 14px;border-radius:14px}
+.mut{color:var(--mut)}
+/* progres */
+.prog{padding:14px 16px}
+.prog .t{display:flex;justify-content:space-between;align-items:center}
+.prog h3{font-size:24px;font-weight:800;margin-top:10px}
+.prog h3 em{font-style:normal;font-size:16px;color:var(--mut);font-weight:600}
+.bar{height:10px;border-radius:9px;background:var(--gs);margin:8px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;width:8%;background:var(--g);border-radius:9px}
+.miss{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.miss div{border-radius:16px;padding:10px;background:#f2f6f1;border:1px solid var(--line)}
+.miss b{display:block;font-size:22px;font-weight:800;line-height:1.1}
+.miss small{font-size:13px;color:var(--mut);display:flex;gap:4px;align-items:center}
+.miss small svg{width:15px;height:15px}
+.search{display:flex;gap:8px}
+.search .f{flex:1;height:52px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mut)}
+.sq{width:52px;height:52px;border-radius:16px;background:var(--gold);color:var(--ongold);display:grid;place-items:center}
+.chips{display:flex;gap:8px;overflow:hidden;white-space:nowrap}
+.chip{height:40px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;font-weight:600;font-size:15px}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.item{display:flex;gap:12px;padding:10px;align-items:center}
+.th{width:62px;height:62px;border-radius:16px;background:#f0f4ef;flex:none;display:grid;place-items:center;color:#9aa89e;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.item .n{font-weight:700;font-size:16px;line-height:1.25}
+.st{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.s{height:24px;padding:0 8px;border-radius:8px;font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px}
+.s svg{width:13px;height:13px;stroke-width:2.6}
+.s.d{background:var(--dB);color:var(--dT)}.s.w{background:var(--wB);color:var(--wT)}.s.ok{background:var(--okB);color:var(--okT)}
+.chev{margin-left:auto;color:#8b998f}
+/* dock gelap */
+.dock{position:absolute;left:16px;right:16px;bottom:22px;height:64px;border-radius:999px;background:#13251a;
+  box-shadow:0 10px 24px -10px rgba(19,37,26,.5);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:0 8px;color:rgba(255,255,255,.62)}
+.dock a{display:grid;place-items:center}
+.dock a .o{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;position:relative}
+.dock a.on .o{background:rgba(255,255,255,.14);color:#fff}
+.dock a.c .o{width:50px;height:50px;background:#fff;border:3px solid var(--gold);color:var(--g)}
+.dock .bd{position:absolute;top:0;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--mar);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+/* kamera + lembar */
+.cam{height:330px;background:linear-gradient(160deg,#2b3a31,#121a15);position:relative;flex:none;display:grid;place-items:center}
+.cam .fr{width:250px;height:150px;border-radius:22px;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 999px rgba(0,0,0,.35);display:grid;place-items:center}
+.cam .bc{width:190px;height:70px;background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 5px,#fff 5px 6px,transparent 6px 10px);opacity:.9;border-radius:4px}
+.cam .ln{position:absolute;left:70px;right:70px;top:165px;height:2px;background:#4ade80;box-shadow:0 0 12px #4ade80}
+.cam .x{position:absolute;top:44px;left:16px;color:#fff}
+.sheet{flex:1;margin-top:-24px;background:var(--card);border-radius:28px 28px 0 0;padding:10px 16px 0;display:flex;flex-direction:column;gap:12px;position:relative}
+.grab{width:44px;height:5px;border-radius:3px;background:#cfd8cc;margin:0 auto 2px}
+.code{font:800 26px/1.1 ui-monospace,Consolas,monospace;letter-spacing:1px}
+.pick{border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.pick div{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);font-weight:600;font-size:15px}
+.pick div:first-child{border-top:0}
+.pick .th{width:40px;height:40px;border-radius:10px}
+.pick .on{background:#eef6ef}
+.rad{width:22px;height:22px;border-radius:50%;border:2px solid #9aa89e;margin-left:auto;flex:none}
+.on .rad{border:7px solid var(--g)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg div{border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;font-weight:700}
+.seg div small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.seg .on{border-color:var(--g);background:#eef6ef}
+/* detail */
+.photo{height:190px;border-radius:24px;border:2px dashed var(--gs2);background:#f2f6f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--mut)}
+.sec{padding:14px 16px}
+.sec h4{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ur{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ur:first-of-type{border:0}
+.ur .u{flex:1}
+.ur b{font-weight:700}
+.ur small{display:block;font-size:13.5px}
+.big{font-size:36px;font-weight:800;line-height:1}
+.big em{font-style:normal;font-size:18px;font-weight:700;color:var(--mut)}
+/* hitung */
+.dim{position:absolute;inset:0;background:rgba(8,30,18,.55)}
+.sheet2{position:absolute;left:0;right:0;bottom:0;top:130px;background:var(--card);border-radius:28px 28px 0 0;padding:10px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.step{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;padding:10px 12px}
+.step .l{flex:1}
+.step .l b{display:block}
+.step .l small{color:var(--mut);font-size:13.5px}
+.stp{display:flex;align-items:center;background:var(--g);border-radius:14px;color:#fff;padding:3px}
+.stp span{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:rgba(255,255,255,.14);font-size:22px;font-weight:800}
+.stp b{min-width:58px;text-align:center;font-size:20px;font-weight:800}
+.sum{border-radius:18px;background:#eef6ef;padding:12px 14px}
+.sum .r{display:flex;justify-content:space-between;font-size:15px;color:var(--mut)}
+.sum .r b{color:var(--ink)}
+.rs{display:flex;gap:8px;flex-wrap:wrap}
+.note{border:1px solid var(--line);border-radius:16px;height:50px;display:flex;align-items:center;padding:0 14px;color:#8b998f}
+/* foto */
+.prev{height:440px;border-radius:26px;overflow:hidden;position:relative;background:#000}
+.prev img{width:100%;height:100%;object-fit:cover;opacity:.95}
+.up{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(251,252,250,.95);border-radius:18px;padding:12px}
+.up .bar{margin:8px 0 0}
+.up .bar i{width:64%}
+.toast{position:absolute;left:16px;right:16px;bottom:100px;background:#13251a;color:#fff;border-radius:18px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-weight:700}
+.toast svg{color:#4ade80}
+.notes{max-width:1100px;margin-top:18px;background:#f6f8f5;border:1px solid #cfd8cc;border-radius:18px;padding:16px 20px}
+.notes h3{font-size:18px;margin-bottom:6px}
+.notes li{margin:4px 0 4px 18px}
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="bc" viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></symbol>
+  <symbol id="srch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="in" viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M4 13V6h16v7M4 13v6h16v-6M12 4v8M9 9l3 3 3-3"/></symbol>
+  <symbol id="opn" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h3M8 14h3M14 12l1.5 1.5L18 11"/></symbol>
+  <symbol id="arch" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></symbol>
+  <symbol id="img" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
+  <symbol id="pm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<h1>Kelola barang — rancangan (Mode Gudang)</h1>
+<p class="lead">Alur untuk melengkapi data barang yang sudah ada: <b>pasang barcode</b>, <b>isi stok</b>, dan <b>tambah foto</b>. Masuk lewat tab <b>Stok</b> di Mode Gudang (tab paling kanan) atau tombol <b>Scan</b> di tengah. Data asli dari server: angka di sini contoh dari kondisi sekarang (63 barang, semua stok 0, 21 tanpa foto). Semua online.</p>
+
+<div class="row">
+
+<!-- 1. Daftar -->
+<figure><div class="phone">
+  <div class="sb"><span>9:41</span><span>● ● ●</span></div>
+  <div class="body">
+    <div class="hd"><div><small>Mode Gudang · 63 barang</small><h2>Kelola barang</h2></div>
+      <div class="sp"><div class="pill">⇄ Gudang</div><div class="av">RN</div></div></div>
+    <div class="card prog">
+      <div class="t"><span class="tag"><svg><use href="#ok"/></svg>Kelengkapan data</span><span class="mut" style="font-size:14px">Tarik untuk muat ulang</span></div>
+      <h3>5 <em>dari 63 barang lengkap</em></h3>
+      <div class="bar"><i></i></div>
+      <div class="miss">
+        <div><b>58</b><small><svg><use href="#bc"/></svg>tanpa barcode</small></div>
+        <div><b>21</b><small><svg><use href="#cam"/></svg>tanpa foto</small></div>
+        <div><b>60</b><small><svg><use href="#box"/></svg>stok kosong</small></div>
+      </div>
+    </div>
+    <div class="search"><div class="f"><svg><use href="#srch"/></svg>Cari nama barang</div><div class="sq"><svg><use href="#scan"/></svg></div></div>
+    <div class="chips"><span class="chip on">Belum lengkap · 58</span><span class="chip">Tanpa barcode</span><span class="chip">Tanpa foto</span></div>
+    <div class="card item"><div class="th"><svg><use href="#img"/></svg></div><div><div class="n">Amigo Adult Cat Food Salmon Flavor 800gr</div>
+      <div class="st"><span class="s d"><svg><use href="#x"/></svg>Barcode</span><span class="s d"><svg><use href="#x"/></svg>Foto</span><span class="s w">Stok 0 pcs</span></div></div><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="card item"><div class="th"><img src="../../assets/demo/whiskas.webp" alt=""></div><div><div class="n">Whiskas Junior 450 g</div>
+      <div class="st"><span class="s d"><svg><use href="#x"/></svg>Barcode</span><span class="s ok"><svg><use href="#ok"/></svg>Foto</span><span class="s w">Stok 0 pcs</span></div></div><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="card item"><div class="th"><img src="../../assets/demo/bekatul.webp" alt=""></div><div><div class="n">Bekatul Halus</div>
+      <div class="st"><span class="s ok"><svg><use href="#ok"/></svg>Barcode</span><span class="s ok"><svg><use href="#ok"/></svg>Foto</span><span class="s w">Stok 0 kg</span></div></div><svg class="chev"><use href="#chev"/></svg></div>
+  </div>
+  <div class="dock"><a><span class="o"><svg><use href="#home"/></svg></span></a><a><span class="o"><svg><use href="#in"/></svg><span class="bd">3</span></span></a><a class="c"><span class="o"><svg><use href="#scan"/></svg></span></a><a><span class="o"><svg><use href="#opn"/></svg></span></a><a class="on"><span class="o"><svg><use href="#arch"/></svg></span></a></div>
+</div>
+<figcaption>1 · Daftar barang<small>Ringkasan apa saja yang belum lengkap. Ketuk angka (mis. "21 tanpa foto") untuk menyaring. Barang belum lengkap tampil dulu; tanda merah = belum ada, hijau = sudah.</small></figcaption></figure>
+
+<!-- 2. Scan: barcode baru -->
+<figure><div class="phone">
+  <div class="cam"><span class="x"><svg><use href="#x"/></svg></span><div class="fr"><div class="bc"></div></div><div class="ln"></div></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <span class="tag" style="align-self:flex-start;background:var(--wB);color:var(--wT)"><svg><use href="#bc"/></svg>Barcode baru</span>
+    <div><div class="code">8991002000050</div><div class="mut" style="font-size:15px;margin-top:4px">Belum terpasang di barang mana pun. Pasang ke barang apa?</div></div>
+    <div class="search"><div class="f" style="height:48px"><svg><use href="#srch"/></svg>Cari: "pakan ay"</div></div>
+    <div class="pick">
+      <div class="on"><div class="th"><svg><use href="#img"/></svg></div>Pakan Ayam Petelur<span class="rad"></span></div>
+      <div><div class="th"><svg><use href="#img"/></svg></div>Pakan Ayam Pedaging<span class="rad"></span></div>
+    </div>
+    <div style="font-weight:700;font-size:15px">Barcode ini untuk kemasan:</div>
+    <div class="seg"><div>Kg<small>satuan dasar</small></div><div class="on">Karung<small>isi 50 kg</small></div></div>
+    <div class="btn">Pasang ke Karung</div>
+  </div>
+</div>
+<figcaption>2 · Scan barcode yang belum dikenal<small>Pilih barangnya, lalu kemasannya (karung atau kg, karena barcode dipasang per satuan). Kalau barcode sudah dipakai barang lain, muncul peringatan dengan nama barang itu. Kalau barcode sudah terdaftar, langsung buka detail barangnya.</small></figcaption></figure>
+
+<!-- 3. Detail -->
+<figure><div class="phone">
+  <div class="sb"><span>9:41</span><span>● ● ●</span></div>
+  <div class="body">
+    <div class="hd" style="align-items:center"><div class="back"><svg><use href="#back"/></svg></div><div><small>Unggas · Sinar Ternak</small><h2 style="font-size:22px">Pakan Ayam Petelur</h2></div></div>
+    <div class="photo"><svg style="width:34px;height:34px"><use href="#cam"/></svg><b style="color:var(--ink)">Belum ada foto</b>
+      <div style="display:flex;gap:8px"><span class="btn sm"><svg><use href="#cam"/></svg>Ambil foto</span><span class="btn o sm">Galeri</span></div></div>
+    <div class="card sec">
+      <h4><svg><use href="#bc"/></svg>Barcode</h4>
+      <div class="ur"><div class="u"><b>Kg</b><small class="mut">satuan dasar</small></div><span class="s d"><svg><use href="#x"/></svg>Belum ada</span><span class="btn g sm">Scan</span></div>
+      <div class="ur"><div class="u"><b>Karung</b><small class="mut" style="font-family:ui-monospace,monospace">8991002000050</small></div><span class="s ok"><svg><use href="#ok"/></svg>Ada</span><span class="btn o sm">Ganti</span></div>
+    </div>
+    <div class="card sec">
+      <h4><svg><use href="#box"/></svg>Stok</h4>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between"><div><div class="big">0 <em>kg</em></div><small class="mut">Belum pernah diisi</small></div></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><span class="btn" style="flex:1">Isi hasil hitung</span><span class="btn o" style="padding:0 16px">± Koreksi</span></div>
+    </div>
+  </div>
+</div>
+<figcaption>3 · Detail barang<small>Satu layar untuk ketiga hal: foto di atas, barcode per kemasan, dan stok. Tombol yang paling dibutuhkan diberi warna emas.</small></figcaption></figure>
+
+<!-- 4. Isi hasil hitung -->
+<figure><div class="phone">
+  <div class="sb"><span>9:41</span><span>● ● ●</span></div>
+  <div class="body"><div class="hd"><div><h2 style="font-size:22px">Pakan Ayam Petelur</h2></div></div></div>
+  <div class="dim"></div>
+  <div class="sheet2">
+    <div class="grab"></div>
+    <div><h2 style="font-size:22px;font-weight:800">Isi hasil hitung</h2><div class="mut" style="font-size:15px">Hitung yang ada di rak sekarang.</div></div>
+    <div class="step"><div class="l"><b>Karung utuh</b><small>isi 50 kg</small></div><div class="stp"><span>−</span><b>3</b><span>+</span></div></div>
+    <div class="step"><div class="l"><b>Kg lepasan</b><small>boleh desimal</small></div><div class="stp"><span>−</span><b>12,5</b><span>+</span></div></div>
+    <div class="sum">
+      <div class="r"><span>Stok di sistem</span><b>0 kg</b></div>
+      <div class="r" style="margin-top:4px"><span>Hasil hitung</span><b style="font-size:22px">162,5 kg</b></div>
+    </div>
+    <div style="font-weight:700;font-size:15px">Alasan</div>
+    <div class="rs"><span class="chip on">Stok awal</span><span class="chip">Salah hitung</span><span class="chip">Susut</span><span class="chip">Lainnya</span></div>
+    <div class="note">Catatan (opsional), mis. "rak depan"</div>
+    <div class="btn" style="margin-top:auto">Simpan · stok jadi 162,5 kg</div>
+  </div>
+</div>
+<figcaption>4 · Isi hasil hitung<small>Hitung per kemasan (karung + kg lepasan), aplikasi yang menjumlah. Alasan wajib; "Stok awal" terpilih otomatis bila stok masih 0. Langsung berlaku dan tercatat di Riwayat Stok.</small></figcaption></figure>
+
+<!-- 5. Foto -->
+<figure><div class="phone">
+  <div class="sb"><span>9:41</span><span>● ● ●</span></div>
+  <div class="body">
+    <div class="hd" style="align-items:center"><div class="back"><svg><use href="#back"/></svg></div><div><small>Foto barang</small><h2 style="font-size:22px">Whiskas Junior 450 g</h2></div></div>
+    <div class="prev"><img src="../../assets/demo/whiskas.webp" alt="">
+      <div class="up"><div style="display:flex;justify-content:space-between;font-weight:700"><span>Mengunggah foto…</span><span>64%</span></div><div class="bar"><i></i></div></div></div>
+    <div style="display:flex;gap:8px"><span class="btn o" style="flex:1">Ulangi</span><span class="btn" style="flex:1.4">Pakai foto ini</span></div>
+    <div class="mut" style="font-size:14px;text-align:center">Foto diperkecil otomatis (±1200 px) supaya hemat kuota.</div>
+  </div>
+  <div class="toast"><svg><use href="#ok"/></svg>Foto tersimpan · tampil juga di toko online</div>
+</div>
+<figcaption>5 · Ambil foto<small>Pratinjau dulu sebelum dikirim; ada progres unggah. Foto langsung dipakai di toko online juga (sama dengan foto dari panel admin).</small></figcaption></figure>
+
+</div>
+
+<div class="notes">
+  <h3>Yang perlu disetujui</h3>
+  <ul>
+    <li><b>Tempat menu:</b> tab <b>Stok</b> di Mode Gudang diganti menjadi Kelola barang (layar 1). Tombol tengah <b>Scan</b> membuka kamera; hasilnya ke layar 2 (barcode baru) atau layar 3 (sudah terdaftar).</li>
+    <li><b>Hitung per kemasan</b> (layar 4): staf memasukkan karung + kg lepasan, aplikasi yang menjumlah ke satuan dasar. Barang kemasan pabrik (pcs/bungkus) cukup satu baris.</li>
+    <li><b>Koreksi ±</b> (rusak, hilang, susut) memakai lembar yang mirip layar 4, dengan tanda tambah/kurang.</li>
+    <li>Butuh <b>login dengan akun gudang/admin/owner</b> dan <b>kode perangkat</b> (untuk mengambil daftar barang dari server).</li>
+  </ul>
+</div>
+</body>
+</html>

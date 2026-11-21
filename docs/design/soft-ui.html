@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirKasir — Usulan Soft UI</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eaf0e8;--card:#fbfcfa;--line:#d9e3d6;--ink:#13251a;--mut:#4a5b50;
+  --g:#0f6b3a;--g2:#0b5a30;--gs:#dcebdf;--gs2:#c9dfcd;--gold:#eba73a;--ongold:#2a1a00;--mar:#8a2d35;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#dfe5dc;color:var(--ink);font:400 16px/1.45 Figtree,system-ui,sans-serif;padding:32px 28px 60px}
+h1{font-size:28px;font-weight:800}
+.lead{max-width:980px;margin:6px 0 24px;color:#3d4a42;font-size:17px}
+.row{display:flex;gap:28px;overflow-x:auto;padding:4px 4px 16px}
+figure{flex:none;width:410px}
+figcaption{margin-top:16px;font-weight:700;text-align:center}
+figcaption small{display:block;font-weight:400;color:#3d4a42;font-size:15px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.phone{width:390px;height:844px;margin:10px;border-radius:40px;overflow:hidden;position:relative;display:flex;flex-direction:column;
+  box-shadow:0 0 0 10px #f6f8f5,0 0 0 11px #cfd8cc,0 30px 50px -30px rgba(0,0,0,.35);
+  background:radial-gradient(420px 300px at 110% -5%,#d5e6d6 0,transparent 70%),radial-gradient(380px 300px at -20% 70%,#e1ece0 0,transparent 70%),var(--bg);
+  font-variant-numeric:tabular-nums}
+.sb{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-weight:600;font-size:14px;flex:none}
+.body{flex:1;padding:6px 16px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px}
+.hd{display:flex;align-items:flex-start;gap:10px;padding:4px 4px 2px}
+.hd small{display:block;color:var(--mut);font-size:15px}
+.hd h2{font-size:26px;font-weight:800;line-height:1.15}
+.hd .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{height:40px;padding:0 14px 0 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px}
+.pill i{width:8px;height:8px;border-radius:50%;background:#2e9a5c}
+.av{width:44px;height:44px;border-radius:50%;background:var(--gs);color:var(--g2);display:grid;place-items:center;font-weight:800;border:1px solid var(--gs2)}
+.cta{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px}
+.cta .ic{width:46px;height:46px;border-radius:14px;background:var(--gs);color:var(--g);display:grid;place-items:center}
+.cta div{flex:1}
+.cta b{font-size:17px;font-weight:700;display:block}
+.cta small{color:var(--mut);font-size:14px}
+.btn{height:48px;padding:0 18px;border-radius:14px;background:var(--g);color:#fff;font-weight:800;font-size:16px;display:grid;place-items:center}
+.btn.gold{background:var(--gold);color:var(--ongold)}
+.big{padding:14px 16px 12px}
+.big .top{display:flex;align-items:center;justify-content:space-between}
+.tag{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:12px;background:var(--gs);color:var(--g2);font-weight:700;font-size:14px}
+.tag svg{width:18px;height:18px}
+.big .top small{color:var(--mut);font-size:14px}
+.split{display:flex;align-items:center;gap:18px;margin-top:14px}
+.ring{width:150px;height:150px;flex:none;position:relative}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:38px;font-weight:800;line-height:1}
+.ring small{font-size:14px;color:var(--mut)}
+.kv{flex:1}
+.kv small{color:var(--mut);font-size:14px}
+.kv strong{display:block;font-size:24px;font-weight:800;margin-bottom:8px}
+.kv p{display:flex;justify-content:space-between;font-size:15px;padding:3px 0}
+.kv p b{font-weight:700}
+.chart{margin-top:10px}
+.chart .t{display:flex;justify-content:space-between;font-size:15px;font-weight:700}
+.chart .t small{font-weight:500;color:var(--mut);font-size:14px}
+.axis{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 6px}
+.stats div{padding:0 12px;border-left:1px solid var(--line)}
+.stats div:first-child{border:0}
+.stats small{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px}
+.stats small svg{width:16px;height:16px}
+.stats b{font-size:21px;font-weight:800}
+.stats b em{font-style:normal;font-size:14px;font-weight:600;color:var(--mut)}
+
+/* dock */
+.dock{position:absolute;left:16px;right:16px;bottom:22px;height:70px;border-radius:999px;
+  background:rgba(251,252,250,.82);backdrop-filter:blur(14px);border:1px solid var(--line);
+  box-shadow:0 12px 30px -16px rgba(19,37,26,.35);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:0 8px}
+.dock a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--mut)}
+.dock a .o{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;position:relative}
+.dock a.on .o{background:var(--g);color:#fff}
+.dock a.plus .o{width:54px;height:54px;background:#fff;border:1px solid var(--line);color:var(--g);box-shadow:0 6px 14px -8px rgba(0,0,0,.4)}
+.dock .bd{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--mar);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.dock span{line-height:1}
+
+/* jual */
+.search{display:flex;gap:8px}
+.field{flex:1;height:52px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--mut);font-size:16px}
+.sq{width:52px;height:52px;border-radius:16px;background:var(--g);color:#fff;display:grid;place-items:center;flex:none}
+.chips{display:flex;gap:8px}
+.chip{height:38px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;font-weight:600;font-size:15px}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.prod{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 10px}
+.prod .pic{width:66px;height:66px;border-radius:16px;background-size:cover;background-position:center;flex:none}
+.prod div{flex:1;min-width:0}
+.prod h3{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod small{color:var(--mut);font-size:14px}
+.prod .low{color:#8a5200;font-weight:700}
+.prod b{font-size:17px;font-weight:800;display:block;margin-top:2px}
+.add{width:44px;height:44px;border-radius:14px;background:var(--gs);color:var(--g2);display:grid;place-items:center;flex:none;border:1px solid var(--gs2)}
+.qty{display:flex;align-items:center;gap:8px;height:44px;padding:0 4px;border-radius:14px;background:var(--g);color:#fff;font-weight:800;flex:none}
+.qty i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.16)}
+.qty svg{width:18px;height:18px}
+.notebar{position:absolute;left:16px;right:16px;bottom:104px;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px}
+.notebar div{flex:1}
+.notebar small{color:var(--mut);font-size:14px}
+.notebar strong{display:block;font-size:22px;font-weight:800;line-height:1.1}
+
+/* gudang */
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini .card{padding:14px}
+.mini .ic{width:42px;height:42px;border-radius:13px;background:var(--gs);color:var(--g);display:grid;place-items:center;margin-bottom:10px}
+.mini b{font-size:26px;font-weight:800;line-height:1}
+.mini p{font-weight:700;margin-top:4px}
+.mini small{color:var(--mut);font-size:14px}
+.list .li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.list .li:first-child{border:0}
+.list .li .pic{width:44px;height:44px;border-radius:12px;background-size:cover;background-position:center;flex:none}
+.list .li div{flex:1}
+.list .li small{color:var(--mut);font-size:14px}
+.badge{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.badge.ok{background:#e3f3e8;color:#1d6a3c}.badge.warn{background:#fdefd3;color:#8a5200}
+</style>
+</head>
+<body>
+<svg style="display:none">
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+<symbol id="receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M4 8 12 4l8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></symbol>
+<symbol id="cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24"><path d="M4 13 7 5h10l3 8v6H4zM4 13h5a3 3 0 0 0 6 0h5"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></symbol>
+<symbol id="trend" viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-7M15 8h5v5"/></symbol>
+</svg>
+
+<h1>Usulan gaya Soft UI untuk MirKasir</h1>
+<p class="lead">Mengikuti referensi yang Anda kirim: latar hijau pucat bertint, kartu putih bergaris tipis tanpa bayangan, data sebagai pusat, dan bilah navigasi pil melayang dengan tombol + di tengah. Bedanya: teks dibuat lebih besar dan lebih gelap demi staf lanjut usia. Semua angka <b>data contoh</b>; grafik penjualan per jam dan cincin opname adalah <b>usulan</b> di luar PRD.</p>
+
+<div class="row">
+
+<!-- ============ BERANDA KASIR ============ -->
+<figure><div class="phone">
+  <div class="sb"><span>08.14</span><span>4G · 87%</span></div>
+  <div class="body">
+    <div class="hd">
+      <div><small>Sabtu, 18 Nov · Kasir</small><h2>Halo, Rina</h2></div>
+      <div class="sp"><span class="pill"><svg><use href="#swap"/></svg>Kasir</span><span class="av">RN</span></div>
+    </div>
+    <div class="card cta">
+      <span class="ic"><svg><use href="#cart"/></svg></span>
+      <div><b>Siap melayani pembeli</b><small>Scan atau cari barang</small></div>
+      <span class="btn gold">Mulai jual</span>
+    </div>
+    <div class="card big">
+      <div class="top"><span class="tag"><svg><use href="#trend"/></svg>Penjualan hari ini</span><small>Tersinkron 08.02</small></div>
+      <div style="margin-top:12px"><strong style="font-size:36px;font-weight:800;letter-spacing:-.02em">Rp 2.876.000</strong></div>
+      <div class="chart">
+        <div class="t"><span>Per jam</span><small>5 nota sejak 08.00</small></div>
+        <svg viewBox="0 0 330 120" style="width:100%;height:120px;stroke:none">
+          <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f6b3a" stop-opacity=".22"/><stop offset="1" stop-color="#0f6b3a" stop-opacity="0"/></linearGradient></defs>
+          <line x1="0" y1="100" x2="330" y2="100" stroke="#d9e3d6" stroke-width="1"/>
+          <path d="M0 100 L40 96 L70 84 L100 80 L130 62 L160 58 L190 40 L220 36 L230 28 L230 100 Z" fill="url(#ga)"/>
+          <path d="M0 100 L40 96 L70 84 L100 80 L130 62 L160 58 L190 40 L220 36 L230 28" fill="none" stroke="#0f6b3a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="230" y1="28" x2="230" y2="100" stroke="#0f6b3a" stroke-width="1" stroke-dasharray="3 4"/>
+          <circle cx="230" cy="28" r="7" fill="#0f6b3a" stroke="#fff" stroke-width="3"/>
+          <rect x="246" y="10" width="78" height="30" rx="10" fill="#fff" stroke="#d9e3d6"/>
+          <text x="285" y="31" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="15" fill="#13251a">10.12</text>
+        </svg>
+        <div class="axis"><span>08.00</span><span>10.00</span><span>12.00</span><span>17.00</span></div>
+      </div>
+    </div>
+    <div class="card stats">
+      <div><small><svg><use href="#note"/></svg>Nota</small><b>5</b></div>
+      <div><small><svg><use href="#cash"/></svg>Tunai</small><b>954<em> rb</em></b></div>
+      <div><small><svg><use href="#receipt"/></svg>Bon</small><b>1,17<em> jt</em></b></div>
+    </div>
+  </div>
+  <nav class="dock">
+    <a class="on"><span class="o"><svg><use href="#home"/></svg></span><span>Beranda</span></a>
+    <a><span class="o"><svg><use href="#truck"/></svg><span class="bd">2</span></span><span>Pesanan</span></a>
+    <a class="plus"><span class="o"><svg><use href="#plus"/></svg></span><span>Jual</span></a>
+    <a><span class="o"><svg><use href="#receipt"/></svg></span><span>Riwayat</span></a>
+    <a><span class="o"><svg><use href="#box"/></svg></span><span>Stok</span></a>
+  </nav>
+</div><figcaption>Beranda Kasir<small>Tombol + di tengah = Jual</small></figcaption></figure>
+
+<!-- ============ JUAL ============ -->
+<figure><div class="phone">
+  <div class="sb"><span>08.14</span><span>4G · 87%</span></div>
+  <div class="body">
+    <div class="hd"><div><small>Pelanggan umum</small><h2>Jual</h2></div><div class="sp"><span class="pill"><svg><use href="#swap"/></svg>Kasir</span></div></div>
+    <div class="search"><div class="field"><svg><use href="#search"/></svg>Cari nama atau merek</div><span class="sq"><svg><use href="#scan"/></svg></span></div>
+    <div class="chips"><span class="chip on">Semua</span><span class="chip">Kucing</span><span class="chip">Burung</span><span class="chip">Unggas</span></div>
+    <div class="card prod"><div class="pic" style="background-image:url(img/bekatul.webp)"></div><div><h3>Bekatul</h3><small>per kg · stok 220</small><b>Rp 6.000</b></div><span class="qty"><i><svg><use href="#minus"/></svg></i>2<i><svg><use href="#plus"/></svg></i></span></div>
+    <div class="card prod"><div class="pic" style="background-image:url(img/whiskas.webp)"></div><div><h3>Whiskas Junior 450 g</h3><small>bungkus · stok 14</small><b>Rp 28.000</b></div><span class="qty"><i><svg><use href="#minus"/></svg></i>10<i><svg><use href="#plus"/></svg></i></span></div>
+    <div class="card prod"><div class="pic" style="background-image:url(img/milet-merah.webp)"></div><div><h3>Milet Merah</h3><small>per kg · stok 60</small><b>Rp 16.000</b></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="card prod"><div class="pic" style="background-image:url(img/felibite.webp)"></div><div><h3>Felibite 500 g</h3><small class="low">bungkus · sisa 3</small><b>Rp 24.000</b></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+  </div>
+  <div class="card notebar"><div><small>3 barang · perkiraan</small><strong>Rp 412.000</strong></div><span class="btn gold">Bayar</span></div>
+  <nav class="dock">
+    <a><span class="o"><svg><use href="#home"/></svg></span><span>Beranda</span></a>
+    <a><span class="o"><svg><use href="#truck"/></svg><span class="bd">2</span></span><span>Pesanan</span></a>
+    <a class="plus on"><span class="o" style="background:#0f6b3a;color:#fff;border-color:#0f6b3a"><svg><use href="#cart"/></svg></span><span style="color:#13251a">Jual</span></a>
+    <a><span class="o"><svg><use href="#receipt"/></svg></span><span>Riwayat</span></a>
+    <a><span class="o"><svg><use href="#box"/></svg></span><span>Stok</span></a>
+  </nav>
+</div><figcaption>Jual<small>Daftar bergambar; jumlah langsung di baris</small></figcaption></figure>
+
+<!-- ============ BERANDA GUDANG ============ -->
+<figure><div class="phone">
+  <div class="sb"><span>08.14</span><span>4G · 87%</span></div>
+  <div class="body">
+    <div class="hd">
+      <div><small>Sabtu, 18 Nov · Gudang</small><h2>Halo, Rina</h2></div>
+      <div class="sp"><span class="pill"><svg><use href="#swap"/></svg>Gudang</span><span class="av">RN</span></div>
+    </div>
+    <div class="card cta">
+      <span class="ic"><svg><use href="#scan"/></svg></span>
+      <div><b>Cek barang di rak</b><small>Scan barcode kemasan</small></div>
+      <span class="btn gold">Scan</span>
+    </div>
+    <div class="card big">
+      <div class="top"><span class="tag"><svg><use href="#clip"/></svg>Stok opname</span><small>Mulai 07.40</small></div>
+      <div class="split">
+        <div class="ring">
+          <svg viewBox="0 0 150 150" style="width:150px;height:150px">
+            <circle cx="75" cy="75" r="62" stroke="#dcebdf" stroke-width="14" fill="none"/>
+            <circle cx="75" cy="75" r="62" stroke="#0f6b3a" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="243.5 389.6" transform="rotate(-90 75 75)"/>
+          </svg>
+          <div class="c"><b>5/8</b><small>dihitung</small></div>
+        </div>
+        <div class="kv">
+          <small>Sisa dihitung</small><strong>3 barang</strong>
+          <p><span>Sesuai</span><b>4</b></p>
+          <p><span>Selisih</span><b style="color:#8a5200">1</b></p>
+          <p><span>Belum</span><b>3</b></p>
+        </div>
+      </div>
+    </div>
+    <div class="mini">
+      <div class="card"><span class="ic"><svg><use href="#inbox"/></svg></span><b>3</b><p>Terima barang</p><small>dari pemasok</small></div>
+      <div class="card"><span class="ic"><svg><use href="#box"/></svg></span><b>2</b><p>Stok menipis</p><small>perlu dipesan</small></div>
+    </div>
+  </div>
+  <nav class="dock">
+    <a class="on"><span class="o"><svg><use href="#home"/></svg></span><span>Beranda</span></a>
+    <a><span class="o"><svg><use href="#inbox"/></svg><span class="bd">3</span></span><span>Terima</span></a>
+    <a class="plus"><span class="o"><svg><use href="#scan"/></svg></span><span>Scan</span></a>
+    <a><span class="o"><svg><use href="#clip"/></svg></span><span>Opname</span></a>
+    <a><span class="o"><svg><use href="#box"/></svg></span><span>Stok</span></a>
+  </nav>
+</div><figcaption>Beranda Gudang<small>Tombol tengah = Scan; cincin progres opname</small></figcaption></figure>
+
+</div>
+</body>
+</html>

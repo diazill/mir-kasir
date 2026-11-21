@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirKasir — Perbandingan huruf</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&family=Onest:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--p:#087b3a;--gold:#eba73a;--ongold:#2a1a00;--soft:#fbe9c6;--onsoft:#6b4300;--bg:#f0f5f0;--ink:#10231a;--mut:#55625a;--line:#e1e6dc}
+*{box-sizing:border-box;margin:0}
+body{background:#e6e8e2;color:var(--ink);font:400 16px/1.45 Geist,system-ui,sans-serif;padding:32px 28px 60px}
+h1{font-size:28px;font-weight:800}
+.lead{max-width:960px;margin:6px 0 24px;color:#3d4a42;font-size:17px}
+.board{display:flex;gap:22px;overflow-x:auto;padding:4px 4px 16px}
+.col{flex:none;width:372px}
+.col h2{font-size:20px;font-weight:800;margin:0 4px}
+.col .why{font-size:14px;color:#3d4a42;margin:4px 4px 10px;min-height:62px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:#fff;margin:0 4px 10px}
+.glyph{background:#fff;border-radius:16px;padding:10px 14px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.glyph b{display:block;font-size:30px;font-weight:700;letter-spacing:.02em}
+.glyph span{font-size:15px;color:var(--mut)}
+.phone{width:360px;height:700px;margin:6px;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 0 0 8px #15181a;background:var(--bg);font-feature-settings:"tnum" 1;font-variant-numeric:tabular-nums}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.head{background:var(--p);color:#fff;border-radius:0 0 28px 28px;padding:10px 14px 18px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.rb{width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center;font-weight:700;font-size:14px}
+.mode{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#fff;color:var(--ink);font-weight:700}
+.head small{display:block;color:#e3f4e8;font-weight:600;font-size:14px;margin:16px 4px 0}
+.head strong{display:block;font-size:36px;font-weight:800;letter-spacing:-.02em;margin:0 4px;line-height:1.15}
+.chips{display:flex;gap:6px;margin:10px 4px 0}
+.chips span{height:30px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.14);font-size:14px;font-weight:600;display:flex;align-items:center}
+.go{margin-top:14px;height:60px;border-radius:999px;background:var(--gold);color:var(--ongold);display:flex;align-items:center;gap:10px;padding:0 6px 0 18px;font-weight:800;font-size:19px}
+.go em{margin-left:auto;width:46px;height:46px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 14px 0}
+.tile{background:#fff;border-radius:20px;padding:12px 14px}
+.tile .r{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.tile i{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--onsoft);display:grid;place-items:center}
+.tile b{font-size:28px;font-weight:800;line-height:1}
+.tile h3{font-size:16px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px 0}
+.pc{background:#fff;border-radius:20px;padding:7px 7px 9px}
+.pc .pic{height:84px;border-radius:14px;background-size:cover;background-position:center}
+.pc h3{font-size:16px;font-weight:600;margin:7px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc small{display:block;margin:0 4px;color:var(--mut);font-size:14px}
+.pr{display:flex;align-items:center;justify-content:space-between;margin:2px 0 0 4px}
+.pr b{font-size:18px;font-weight:800}
+.add{width:40px;height:40px;border-radius:50%;background:var(--gold);color:var(--ongold);display:grid;place-items:center}
+.nav{position:absolute;left:0;right:0;bottom:0;height:72px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:600;font-size:13px;color:var(--mut)}
+.nav i{display:grid;place-items:center;width:52px;height:30px;border-radius:999px}
+.nav .on{color:var(--ink);font-weight:800}
+.nav .on i{background:var(--p);color:#fff}
+</style>
+</head>
+<body>
+<svg style="display:none">
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+<symbol id="receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M4 8 12 4l8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+</svg>
+
+<h1>Perbandingan huruf MirKasir</h1>
+<p class="lead">Layar, warna, dan ukuran sama persis; hanya hurufnya yang berbeda. Kotak putih di atas tiap HP menguji huruf yang mudah tertukar (1 l I · 0 O · 6 8 · 5 S) dan angka rupiah. Semua huruf gratis (lisensi OFL) dan bisa dibundel ke aplikasi.</p>
+
+<div class="board" id="board"></div>
+
+<template id="phone">
+  <div class="phone">
+    <div class="head">
+      <div class="top"><span class="rb"><svg><use href="#grid"/></svg></span><span class="mode"><svg><use href="#swap"/></svg>Kasir</span><span class="rb">RN</span></div>
+      <small>Penjualan hari ini</small><strong>Rp 2.876.000</strong>
+      <div class="chips"><span>5 nota</span><span>1 bon</span><span>Tersinkron 08.02</span></div>
+      <div class="go"><svg><use href="#scan"/></svg>Mulai jual<em><svg><use href="#arrow"/></svg></em></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="r"><i><svg><use href="#truck"/></svg></i><b>2</b></div><h3>Pesanan baru</h3></div>
+      <div class="tile"><div class="r"><i><svg><use href="#receipt"/></svg></i><b>18</b></div><h3>Nota hari ini</h3></div>
+    </div>
+    <div class="grid">
+      <div class="pc"><div class="pic" style="background-image:url(img/bekatul.webp)"></div><h3>Bekatul</h3><small>per kg · stok 220</small><div class="pr"><b>Rp 6.000</b><span class="add"><svg><use href="#plus"/></svg></span></div></div>
+      <div class="pc"><div class="pic" style="background-image:url(img/whiskas.webp)"></div><h3>Whiskas Junior 450 g</h3><small>bungkus · stok 14</small><div class="pr"><b>Rp 28.000</b><span class="add"><svg><use href="#plus"/></svg></span></div></div>
+    </div>
+    <nav class="nav"><a class="on"><i><svg><use href="#home"/></svg></i>Beranda</a><a><i><svg><use href="#cart"/></svg></i>Jual</a><a><i><svg><use href="#truck"/></svg></i>Pesanan</a><a><i><svg><use href="#receipt"/></svg></i>Riwayat</a><a><i><svg><use href="#box"/></svg></i>Stok</a></nav>
+  </div>
+</template>
+
+<script>
+const fonts = [
+  ["Geist", "Sekarang", "Huruf toko online MIR. Rapi tapi netral; banyak dipakai produk teknologi, jadi terasa generik."],
+  ["Atkinson Hyperlegible Next", "Paling mudah dibaca", "Dibuat Braille Institute untuk pembaca berpenglihatan lemah: 1 l I dan 0 O dibedakan jelas. Cocok untuk staf lanjut usia; karakternya hangat, agak tidak biasa."],
+  ["Figtree", "Ramah", "Geometris yang lembut dan bersih. Terasa seperti aplikasi belanja modern, angkanya bulat dan lebar."],
+  ["Onest", "Rapi untuk angka", "Dibuat khusus untuk antarmuka, huruf kecilnya tinggi sehingga terbaca di ukuran kecil. Angkanya tegas, cocok untuk kasir."],
+  ["Plus Jakarta Sans", "Buatan Indonesia", "Dirancang untuk identitas kota Jakarta. Modern dan sedikit lebar. Sudah sangat sering dipakai aplikasi lokal, jadi kurang khas."],
+  ["Bricolage Grotesque", "Paling berkarakter", "Grotesk dengan ujung yang sedikit 'tercetak', mirip papan toko. Paling khas di antara semuanya, tapi lebih ramai untuk teks kecil."]
+];
+const board = document.getElementById('board');
+const tpl = document.getElementById('phone');
+for (const [name, tag, why] of fonts) {
+  const col = document.createElement('div'); col.className = 'col';
+  col.innerHTML = `<h2 style="font-family:'${name}'">${name}</h2><span class="tag">${tag}</span><p class="why">${why}</p>
+    <div class="glyph" style="font-family:'${name}'"><b>1lI 0O 68 5S</b><span>Rp 1.110.880 · 0,5 kg · 18 nota</span></div>`;
+  const ph = tpl.content.firstElementChild.cloneNode(true);
+  ph.style.fontFamily = `'${name}', system-ui, sans-serif`;
+  col.appendChild(ph);
+  board.appendChild(col);
+}
+</script>
+</body>
+</html>
