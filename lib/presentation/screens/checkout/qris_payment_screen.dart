@@ -65,10 +65,10 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(isQris ? 'QRIS Mir Pakan Ternak' : 'Rekening toko', style: t.titleMedium),
-                        // TODO: ambil dari pengaturan toko di Laravel.
+                        Text(isQris ? 'QRIS toko' : 'Rekening toko', style: t.titleMedium),
+                        // Nomor rekening belum ada di server (GET /store belum tersedia): tanpa angka contoh.
                         Text(
-                          isQris ? 'Stiker QRIS di meja kasir' : 'BRI 1234-01-000123-50-1\na.n. Mir Pakan Ternak',
+                          isQris ? 'Stiker QRIS di meja kasir' : 'Tunjukkan rekening toko yang terpasang di meja kasir',
                           style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],

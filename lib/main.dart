@@ -14,6 +14,7 @@ import 'data/catalog/catalog_source.dart';
 import 'data/models/product_model.dart';
 import 'data/models/cart_item_model.dart';
 import 'data/models/transaction_model.dart';
+import 'data/sales/sales.dart';
 import 'data/warehouse/demo_warehouse_service.dart';
 import 'data/warehouse/warehouse_cubit.dart';
 import 'data/warehouse/warehouse_service.dart';
@@ -38,12 +39,13 @@ const kMirDemo = bool.fromEnvironment('MIR_DEMO');
 /// login ikut terkirim ke katalog, gudang, dan kasir.
 /// Parameter diisi oleh tes; kosong = API Laravel (atau demo bila MIR_DEMO).
 class MirKasirApp extends StatefulWidget {
-  const MirKasirApp({super.key, this.catalog, this.auth, this.sessionStore, this.warehouse});
+  const MirKasirApp({super.key, this.catalog, this.auth, this.sessionStore, this.warehouse, this.sales});
 
   final CatalogSource? catalog;
   final AuthService? auth;
   final SessionStore? sessionStore;
   final WarehouseService? warehouse;
+  final SalesService? sales;
 
   @override
   State<MirKasirApp> createState() => _MirKasirAppState();
@@ -57,6 +59,7 @@ class _MirKasirAppState extends State<MirKasirApp> {
   late final SessionStore _store = widget.sessionStore ?? (kMirDemo ? MemorySessionStore() : SecureSessionStore());
   late final WarehouseService _warehouse =
       widget.warehouse ?? (kMirDemo ? DemoWarehouseService() : ApiWarehouseService(_api));
+  late final SalesService _sales = widget.sales ?? (kMirDemo ? const EmptySalesService() : ApiSalesService(_api));
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +76,8 @@ class _MirKasirAppState extends State<MirKasirApp> {
           BlocProvider(create: (_) => CatalogCubit(_catalog)..load()),
           // Dimuat saat layar Kelola barang pertama kali dibuka.
           BlocProvider(create: (_) => WarehouseCubit(_warehouse)),
+          // Nota hari ini (Beranda kasir, Riwayat).
+          BlocProvider(create: (_) => SalesCubit(_sales)),
         ],
         child: MaterialApp.router(
           title: 'MirKasir',

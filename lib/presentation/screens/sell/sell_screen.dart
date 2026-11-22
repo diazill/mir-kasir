@@ -6,7 +6,6 @@ import '../../../core/app_mode.dart';
 import '../../../core/design/widgets/mir_widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_widgets.dart' show showAddToCartSheet;
-import '../../../core/widgets/customer_picker.dart';
 import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/mock/mock_data.dart';
@@ -115,14 +114,10 @@ class _SellScreenState extends State<SellScreen> {
                       Padding(
                         padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s8, pad.right, 0),
                         child: MirGreetingHeader(
-                          caption: cart.customer.id == walkIn.id ? 'Pelanggan umum' : cart.customer.name,
+                          // Pilih pelanggan ditunda pemilik (harga langganan dan bon belum dipakai).
+                          caption: 'Cari atau scan barang',
                           title: 'Jual',
                           trailing: [
-                            MirCircleButton(
-                              icon: Icons.person_outline_rounded,
-                              tooltip: 'Pilih pelanggan',
-                              onPressed: () => showCustomerPicker(context),
-                            ),
                             MirModeSwitch(
                               mode: appMode.value,
                               onTap: allowedModes.value.length > 1 ? () => _switchMode(appMode.value) : null,

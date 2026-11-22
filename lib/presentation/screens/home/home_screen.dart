@@ -8,7 +8,8 @@ import '../../../core/design/widgets/mir_widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/auth/session_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
-import '../../../data/mock/mock_data.dart';
+import '../../../data/sales/sales.dart';
+import '../../../data/warehouse/warehouse_cubit.dart';
 
 /// Beranda gaya Soft UI (docs/design/soft-ui.html). Satu layar untuk dua mode:
 /// komponen sama, isi berbeda.
@@ -81,29 +82,46 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _KasirBody extends StatelessWidget {
+class _KasirBody extends StatefulWidget {
   const _KasirBody();
+
+  @override
+  State<_KasirBody> createState() => _KasirBodyState();
+}
+
+class _KasirBodyState extends State<_KasirBody> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<SalesCubit>().ensureLoaded();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cart = CartController.instance;
+    final sales = context.watch<SalesCubit>().state;
 
-    // TODO(POS-08): dari GET /pos/transactions. Sekarang data contoh.
-    final total = sales.fold<int>(0, (s, e) => s + e.total);
-    final cash = sales.where((s) => s.method == 'Tunai').fold<int>(0, (s, e) => s + e.total);
-    final debt = sales.fold<int>(0, (s, e) => s + e.unpaid);
+    // Nota hari ini dari server (GET /pos/transactions). Nota batal tidak dihitung.
+    final valid = sales.valid;
+    final total = sales.total;
+    final cash = sales.totalOf('tunai');
+    final nonCash = total - cash;
     final (cashV, cashU) = rupiahShort(cash);
-    final (debtV, debtU) = rupiahShort(debt);
+    final (nonCashV, nonCashU) = rupiahShort(nonCash);
+    final loading = sales.status == SalesStatus.initial || sales.status == SalesStatus.loading;
+    final failed = sales.status == SalesStatus.failure && sales.rows.isEmpty;
 
     // Grafik kumulatif per jam, 08.00–17.00 (usulan di luar PRD).
-    final sorted = [...sales]..sort((a, b) => a.time.compareTo(b.time));
+    final sorted = [...valid]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
     double x(DateTime t) => ((t.hour + t.minute / 60) - 8) / 9;
     var run = 0;
     final points = <Offset>[const Offset(0, 0)];
     for (final s in sorted) {
       run += s.total;
-      points.add(Offset(x(s.time).clamp(0, 1), total == 0 ? 0 : run / total * 0.92));
+      points.add(Offset(x(s.occurredAt).clamp(0, 1), total == 0 ? 0 : run / total * 0.92));
     }
 
     // HP: bertumpuk. Tablet/lebar: kiri aksi + grafik, kanan nota berjalan + ringkasan.
@@ -119,6 +137,7 @@ class _KasirBody extends StatelessWidget {
           onAction: () => context.go('/sell'),
         ),
         MirSoftCard(
+          onTap: () => context.go('/history'),
           padding: const EdgeInsets.fromLTRB(MirSpace.s16, 14, MirSpace.s16, MirSpace.s12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,19 +145,32 @@ class _KasirBody extends StatelessWidget {
               Row(
                 children: [
                   const Flexible(child: MirTag('Penjualan hari ini', icon: Icons.trending_up_rounded)),
-                  const SizedBox(width: MirSpace.s8),
-                  Text('Contoh data', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
+                  const Spacer(),
+                  if (!loading)
+                    IconButton(
+                      tooltip: 'Muat ulang',
+                      onPressed: () => context.read<SalesCubit>().load(),
+                      icon: Icon(Icons.refresh_rounded, color: cs.onSurfaceVariant),
+                    ),
                 ],
               ),
-              const SizedBox(height: MirSpace.s12),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: MirSwap(
-                  id: total,
-                  child: Text(rupiah(total), style: MirType.display.copyWith(color: cs.onSurface)),
+              const SizedBox(height: MirSpace.s8),
+              if (loading)
+                const MirShimmer(child: MirSkeletonBox(width: 200, height: 40))
+              else if (failed)
+                Text(
+                  sales.error?.message ?? 'Penjualan gagal dimuat.',
+                  style: MirType.body.copyWith(color: MirPalette.dangerText),
+                )
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MirSwap(
+                    id: total,
+                    child: Text(rupiah(total), style: MirType.display.copyWith(color: cs.onSurface)),
+                  ),
                 ),
-              ),
               const SizedBox(height: MirSpace.s8),
               Row(
                 children: [
@@ -146,7 +178,7 @@ class _KasirBody extends StatelessWidget {
                   const SizedBox(width: MirSpace.s8),
                   Expanded(
                     child: Text(
-                      '${sales.length} nota sejak 08.00',
+                      loading ? '' : (valid.isEmpty ? 'Belum ada nota hari ini' : '${valid.length} nota hari ini'),
                       textAlign: TextAlign.end,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -157,7 +189,7 @@ class _KasirBody extends StatelessWidget {
               ),
               MirLineChart(
                 points: points,
-                lastLabel: sorted.isEmpty ? null : jam(sorted.last.time),
+                lastLabel: sorted.isEmpty ? null : jam(sorted.last.occurredAt),
                 xLabels: const ['08.00', '11.00', '14.00', '17.00'],
               ),
             ],
@@ -186,8 +218,7 @@ class _KasirBody extends StatelessWidget {
                                 l.product.imageAsset == null ? null : AssetImage(l.product.imageAsset!),
                             ],
                           ),
-                          caption:
-                              'Nota berjalan · ${cart.itemCount} barang · ${cart.customer.id == walkIn.id ? 'Umum' : cart.customer.name}',
+                          caption: 'Nota berjalan · ${cart.itemCount} barang',
                           title: rupiah(cart.previewTotal),
                           actionLabel: 'Lanjut',
                           onAction: () => context.push('/cart'),
@@ -197,9 +228,9 @@ class _KasirBody extends StatelessWidget {
             ),
             MirStatsRow(
               stats: [
-                MirStat(Icons.description_outlined, 'Nota', '${sales.length}'),
-                MirStat(Icons.payments_outlined, 'Tunai', cashV, cashU),
-                MirStat(Icons.receipt_long_outlined, 'Bon', debtV, debtU),
+                MirStat(Icons.description_outlined, 'Nota', loading ? '–' : '${valid.length}'),
+                MirStat(Icons.payments_outlined, 'Tunai', loading ? '–' : cashV, loading ? '' : cashU),
+                MirStat(Icons.qr_code_2_rounded, 'Transfer/QRIS', loading ? '–' : nonCashV, loading ? '' : nonCashU),
               ],
             ),
           ],
@@ -209,16 +240,36 @@ class _KasirBody extends StatelessWidget {
   }
 }
 
-class _GudangBody extends StatelessWidget {
+class _GudangBody extends StatefulWidget {
   const _GudangBody();
+
+  @override
+  State<_GudangBody> createState() => _GudangBodyState();
+}
+
+class _GudangBodyState extends State<_GudangBody> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<WarehouseCubit>().ensureLoaded();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final lowStock = products.where((p) => p.level != StockLevel.ok).length;
+    final wh = context.watch<WarehouseCubit>().state;
+    final list = wh.products;
+    final loading = wh.status == WhStatus.initial || wh.status == WhStatus.loading;
 
-    // TODO(GDG-04): progres opname dari penyimpanan lokal / API. Sekarang contoh.
-    const counted = 5, total = 8, match = 4, diff = 1;
+    // Semua angka dari data barang asli (GET /sync/catalog).
+    final total = list.length;
+    final complete = list.where((p) => p.complete).length;
+    final noBarcode = list.where((p) => !p.hasBarcode).length;
+    final noPhoto = list.where((p) => !p.hasPhoto).length;
+    final empty = list.where((p) => p.stockEmpty).length;
+    final low = list.where((p) => !p.stockEmpty && p.minStock > 0 && p.currentStock <= p.minStock).length;
 
     Widget kv(String k, String v, {Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -232,6 +283,8 @@ class _GudangBody extends StatelessWidget {
       ),
     );
 
+    String n(int v) => loading ? '–' : '$v';
+
     return MirTwoPane(
       startFlex: 3,
       endFlex: 2,
@@ -244,38 +297,46 @@ class _GudangBody extends StatelessWidget {
           onAction: () => context.push('/gudang/scan'),
         ),
         MirSoftCard(
-          onTap: () => context.push('/stock/opname'),
+          onTap: () => context.go('/stock'),
           padding: const EdgeInsets.fromLTRB(MirSpace.s16, 14, MirSpace.s16, MirSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Flexible(child: MirTag('Stok opname', icon: Icons.fact_check_outlined)),
-                  const SizedBox(width: MirSpace.s8),
-                  Text('Contoh data', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
-                ],
-              ),
+              const MirTag('Kelengkapan barang', icon: Icons.fact_check_outlined),
               const SizedBox(height: MirSpace.s16),
-              Row(
-                children: [
-                  const MirRing(value: counted / total, center: '$counted/$total', caption: 'dihitung', size: 140),
-                  const SizedBox(width: MirSpace.s20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Sisa dihitung', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
-                        Text('${total - counted} barang', style: MirType.numberM.copyWith(color: cs.onSurface)),
-                        const SizedBox(height: MirSpace.s8),
-                        kv('Sesuai', '$match'),
-                        kv('Selisih', '$diff', color: MirPalette.warnText),
-                        kv('Belum', '${total - counted}'),
-                      ],
+              if (wh.status == WhStatus.failure && list.isEmpty)
+                Text(
+                  wh.error?.message ?? 'Data barang gagal dimuat.',
+                  style: MirType.body.copyWith(color: MirPalette.dangerText),
+                )
+              else
+                Row(
+                  children: [
+                    MirRing(
+                      value: total == 0 ? 0 : complete / total,
+                      center: loading ? '–' : '$complete/$total',
+                      caption: 'lengkap',
+                      size: 140,
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: MirSpace.s20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Belum lengkap', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
+                          Text(
+                            loading ? '–' : '${total - complete} barang',
+                            style: MirType.numberM.copyWith(color: cs.onSurface),
+                          ),
+                          const SizedBox(height: MirSpace.s8),
+                          kv('Tanpa barcode', n(noBarcode)),
+                          kv('Tanpa foto', n(noPhoto)),
+                          kv('Stok kosong', n(empty), color: empty > 0 ? MirPalette.warnText : null),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -286,22 +347,21 @@ class _GudangBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                // TODO(GDG-02): jumlah dari API.
                 child: MirMiniStat(
-                  icon: Icons.move_to_inbox_outlined,
-                  value: '3',
-                  title: 'Terima barang',
-                  subtitle: 'dari pemasok',
-                  onTap: () => context.push('/stock/receive'),
+                  icon: Icons.remove_shopping_cart_outlined,
+                  value: n(empty),
+                  title: 'Stok kosong',
+                  subtitle: 'perlu diisi',
+                  onTap: () => context.go('/stock'),
                 ),
               ),
               const SizedBox(width: MirSpace.gap),
               Expanded(
                 child: MirMiniStat(
                   icon: Icons.inventory_2_outlined,
-                  value: '$lowStock',
+                  value: n(low),
                   title: 'Stok menipis',
-                  subtitle: 'perlu dipesan',
+                  subtitle: 'di bawah batas',
                   onTap: () => context.go('/stock'),
                 ),
               ),

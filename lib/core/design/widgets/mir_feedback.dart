@@ -121,10 +121,12 @@ Future<bool> showMirConfirm(
   required String confirmLabel,
   String cancelLabel = 'Batal',
   bool destructive = false,
+  IconData? icon,
 }) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      icon: icon == null ? null : Icon(icon, size: 32, color: destructive ? MirPalette.dangerText : null),
       title: Text(title),
       content: Text(message),
       actionsPadding: const EdgeInsets.fromLTRB(MirSpace.s16, 0, MirSpace.s16, MirSpace.s16),

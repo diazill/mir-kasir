@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/bento.dart';
 import '../../../core/utils/format.dart';
+import '../../../data/api/mir_api.dart';
 import '../../../data/mock/cart_controller.dart';
 
 /// Simpan transaksi dengan dialog "menyimpan" yang tidak bisa ditutup,
@@ -26,7 +27,23 @@ Future<void> saveTransaction(BuildContext context, {required int paid}) async {
       ),
     ),
   );
-  await CartController.instance.submit(paid: paid);
+  try {
+    await CartController.instance.submit(paid: paid);
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    // Gagal = nota tetap di layar, tidak ada struk palsu.
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.cloud_off_rounded, size: 32),
+        title: const Text('Nota belum tersimpan'),
+        content: Text(e.message),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti'))],
+      ),
+    );
+    return;
+  }
   if (!context.mounted) return;
   Navigator.of(context, rootNavigator: true).pop();
   context.go('/receipt');

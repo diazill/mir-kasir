@@ -3,15 +3,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/bento.dart';
-import '../../../core/widgets/customer_picker.dart';
 import '../../../data/mock/cart_controller.dart';
-import '../../../data/mock/mock_data.dart';
 import 'checkout_common.dart';
 
-/// Pilih pelanggan dan cara bayar (POS-05, POS-06).
+/// Pilih cara bayar: tunai, QRIS, transfer. Bon ditunda pemilik.
 class PaymentScreen extends StatelessWidget {
   const PaymentScreen({super.key});
 
@@ -24,19 +21,8 @@ class PaymentScreen extends StatelessWidget {
       case PayMethod.qris:
         context.push('/checkout/transfer');
       case PayMethod.bon:
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            icon: const Icon(Icons.request_quote_outlined, size: 32),
-            title: const Text('Catat sebagai bon?'),
-            content: Text('${rupiah(cart.previewTotal)} akan dicatat sebagai piutang ${cart.customer.name}.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ya, catat bon')),
-            ],
-          ),
-        );
-        if (ok == true && context.mounted) await saveTransaction(context, paid: 0);
+        // Bon ditunda pemilik; pilihan ini tidak ditampilkan.
+        break;
     }
   }
 
@@ -46,10 +32,6 @@ class PaymentScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: cart,
       builder: (context, _) {
-        final cs = Theme.of(context).colorScheme;
-        final t = Theme.of(context).textTheme;
-        final isWalkIn = cart.customer.id == walkIn.id;
-
         return Scaffold(
           appBar: AppBar(title: const Text('Pembayaran')),
           body: ListView(
@@ -57,24 +39,7 @@ class PaymentScreen extends StatelessWidget {
             children: [
               TotalHeader(total: cart.previewTotal, caption: 'Perkiraan total · ${cart.itemCount} barang'),
               const SizedBox(height: Space.lg),
-              const SectionHeader('Pelanggan'),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-                  leading: CircleAvatar(
-                    backgroundColor: cs.secondaryContainer,
-                    child: Icon(Icons.person_rounded, color: cs.onSecondaryContainer),
-                  ),
-                  title: Text(cart.customer.name),
-                  subtitle: cart.customer.debt > 0
-                      ? Text('Bon belum lunas: ${rupiah(cart.customer.debt)}')
-                      : Text(isWalkIn ? 'Tanpa data pelanggan' : 'Pelanggan langganan'),
-                  trailing: Text('Ganti', style: t.labelLarge?.copyWith(color: cs.primary)),
-                  onTap: () => showCustomerPicker(context),
-                ),
-              ),
-              const SizedBox(height: Space.lg),
+              // Pelanggan dan bon ditunda pemilik: nota dicatat sebagai pembeli umum.
               const SectionHeader('Cara bayar'),
               // Dua baris x dua kartu; tinggi mengikuti isi (aman saat teks diperbesar).
               _MethodRow(
@@ -88,21 +53,8 @@ class PaymentScreen extends StatelessWidget {
                   icon: Icons.account_balance_outlined,
                   hint: 'Ke rekening toko',
                 ),
-                _MethodCard(
-                  m: PayMethod.bon,
-                  icon: Icons.request_quote_outlined,
-                  hint: isWalkIn ? 'Pilih pelanggan dulu' : 'Bayar nanti',
-                  enabled: !isWalkIn,
-                ),
+                const SizedBox(),
               ),
-              if (cart.method == PayMethod.bon) ...[
-                const SizedBox(height: Space.md),
-                const ToneChip(
-                  'Bon hanya untuk pelanggan terdaftar',
-                  tone: Tone.info,
-                  icon: Icons.info_outline_rounded,
-                ),
-              ],
             ],
           ),
           bottomNavigationBar: BottomActionBar(
@@ -138,11 +90,11 @@ class _MethodRow extends StatelessWidget {
 }
 
 class _MethodCard extends StatelessWidget {
-  const _MethodCard({required this.m, required this.icon, required this.hint, this.enabled = true});
+  const _MethodCard({required this.m, required this.icon, required this.hint});
   final PayMethod m;
   final IconData icon;
   final String hint;
-  final bool enabled;
+  bool get enabled => true;
 
   @override
   Widget build(BuildContext context) {

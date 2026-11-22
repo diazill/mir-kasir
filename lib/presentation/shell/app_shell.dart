@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_mode.dart';
 import '../../core/design/widgets/mir_widgets.dart';
-import '../../data/mock/mock_data.dart';
+import '../../data/warehouse/warehouse_cubit.dart';
 
 /// Kerangka utama dengan navigasi pil melayang (Soft UI). Tujuan mengikuti mode:
 /// Kasir: Beranda, Pesanan, [Jual], Riwayat, Stok
-/// Gudang: Beranda, Terima, [Scan], Opname, Stok
+/// Gudang: Beranda, Terima, [Scan], Lengkapi, Barang
 /// Tombol tengah lebih besar: aksi utama tiap mode.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
@@ -26,7 +27,8 @@ class AppShell extends StatelessWidget {
       valueListenable: appMode,
       builder: (context, mode, _) {
         final kasir = mode == MirAppMode.kasir;
-        final newOrders = orders.where((o) => o.status == OrderStatus.baru).length;
+        // Pesanan online belum tersambung ke server (POS-09): belum ada angka untuk lencana.
+        const newOrders = 0;
 
         final items = kasir
             ? [
@@ -56,10 +58,11 @@ class AppShell extends StatelessWidget {
               ]
             : const [
                 MirDockItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Beranda'),
-                // TODO(GDG-02): jumlah pembelian yang menunggu diterima dari API.
-                MirDockItem(icon: Icons.move_to_inbox_outlined, label: 'Terima', badge: 3),
+                // GDG-02 belum tersambung: tanpa lencana jumlah sampai ada data dari server.
+                MirDockItem(icon: Icons.move_to_inbox_outlined, label: 'Terima'),
                 MirDockItem(icon: Icons.qr_code_scanner_rounded, label: 'Scan', center: true),
-                MirDockItem(icon: Icons.fact_check_outlined, label: 'Opname'),
+                // Lengkapi barcode, foto, dan stok barang satu per satu.
+                MirDockItem(icon: Icons.fact_check_outlined, label: 'Lengkapi'),
                 // Kelola barang: barcode, foto, dan stok (docs/06-ux-kelola-barang.md).
                 MirDockItem(icon: Icons.inventory_2_outlined, activeIcon: Icons.inventory_2_rounded, label: 'Barang'),
               ];
@@ -81,7 +84,16 @@ class AppShell extends StatelessWidget {
             case 2:
               context.push('/gudang/scan');
             case 3:
-              context.push('/stock/opname');
+              final todo = [
+                for (final p in context.read<WarehouseCubit>().state.products)
+                  if (!p.complete) p.id,
+              ];
+              // Data barang belum dimuat atau semua sudah lengkap: buka daftar barang.
+              if (todo.isEmpty) {
+                shell.goBranch(_stockBranch);
+              } else {
+                context.push('/barang/lengkapi', extra: todo);
+              }
             case 4:
               shell.goBranch(_stockBranch, initialLocation: shell.currentIndex == _stockBranch);
           }

@@ -1,183 +1,206 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/design/widgets/mir_widgets.dart';
 import '../../../core/utils/format.dart';
-import '../../../core/widgets/app_widgets.dart';
-import '../../../core/widgets/bento.dart';
-import '../../../core/widgets/customer_picker.dart';
 import '../../../data/mock/cart_controller.dart';
-import '../../../data/mock/mock_data.dart';
 
-/// Keranjang (POS-03, POS-04). Total di sini pratinjau; angka final dari server.
+/// Nota berjalan (POS-03). Total di sini perkiraan; angka final dari server.
+///
+/// Pilihan pelanggan disembunyikan: harga langganan dan bon ditunda pemilik,
+/// jadi semua nota tercatat sebagai pembeli umum.
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
   Future<void> _confirmClear(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.delete_sweep_outlined, size: 32),
-        title: const Text('Kosongkan keranjang?'),
-        content: const Text('Semua barang di keranjang akan dihapus.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Kosongkan'),
-          ),
-        ],
-      ),
+    final ok = await showMirConfirm(
+      context,
+      icon: Icons.delete_sweep_outlined,
+      title: 'Kosongkan nota?',
+      message: 'Semua barang di nota ini akan dihapus.',
+      confirmLabel: 'Kosongkan',
+      destructive: true,
     );
-    if (ok == true) CartController.instance.clear();
+    if (ok) CartController.instance.clear();
   }
+
+  void _back(BuildContext context) => context.canPop() ? context.pop() : context.go('/sell');
 
   @override
   Widget build(BuildContext context) {
     final cart = CartController.instance;
-
     return ListenableBuilder(
       listenable: cart,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
-        final t = Theme.of(context).textTheme;
-
         return Scaffold(
-          appBar: AppBar(
-            title: Text(cart.isEmpty ? 'Keranjang' : 'Keranjang (${cart.itemCount})'),
-            actions: [
-              if (!cart.isEmpty) TextButton(onPressed: () => _confirmClear(context), child: const Text('Kosongkan')),
-              const SizedBox(width: Space.sm),
-            ],
-          ),
-          body: cart.isEmpty
-              ? EmptyState(
-                  icon: Icons.shopping_cart_outlined,
-                  title: 'Keranjang kosong',
-                  message: 'Scan barcode atau cari produk untuk mulai menjual.',
-                  actionLabel: 'Cari produk',
-                  onAction: () => context.go('/sell'),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.lg),
-                  children: [
-                    _CustomerRow(customer: cart.customer),
-                    const SizedBox(height: Space.md),
-                    for (final (i, line) in cart.lines.indexed) ...[
-                      _LineCard(key: ObjectKey(line), line: line, index: i),
-                      const SizedBox(height: Space.sm + 2),
-                    ],
-                    TextButton.icon(
-                      onPressed: () => context.go('/sell'),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Tambah barang lain'),
-                    ),
-                    const SizedBox(height: Space.md),
-                    Container(
-                      padding: const EdgeInsets.all(Space.md),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainer,
-                        borderRadius: BorderRadius.circular(Radii.md),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.info_outline_rounded, color: cs.onSurfaceVariant),
-                          const SizedBox(width: Space.md - 4),
-                          Expanded(
-                            child: Text(
-                              'Total ini perkiraan. Harga dan stok dicek ulang oleh sistem saat transaksi disimpan.',
-                              style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-          bottomNavigationBar: cart.isEmpty
-              ? null
-              : BottomActionBar(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text('Perkiraan total', style: t.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
-                          ),
-                          const SizedBox(width: Space.sm),
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                rupiah(cart.previewTotal),
-                                style: t.headlineSmall?.copyWith(fontFeatures: kTabularFigures),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.md - 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () => context.push('/checkout'),
-                          icon: const Icon(Icons.payments_rounded),
-                          label: const Text('Lanjut ke pembayaran'),
+          backgroundColor: MirPalette.canvas,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                // Kepala: kembali, judul + jumlah barang, Kosongkan.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s8, MirSpace.s8, MirSpace.s8),
+                  child: MirCentered(
+                    maxWidth: 720,
+                    child: Row(
+                      children: [
+                        MirCircleButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: 'Kembali',
+                          onPressed: () => _back(context),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: MirSpace.s12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Nota', style: MirType.title.copyWith(color: cs.onSurface)),
+                              Text(
+                                cart.isEmpty ? 'Belum ada barang' : '${cart.itemCount} barang',
+                                style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!cart.isEmpty)
+                          TextButton.icon(
+                            onPressed: () => _confirmClear(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: MirPalette.dangerText,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            icon: const Icon(Icons.delete_sweep_outlined),
+                            label: const Text('Kosongkan'),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
+                Expanded(
+                  child: cart.isEmpty
+                      ? MirEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'Nota masih kosong',
+                          message: 'Scan barcode atau cari barang untuk mulai menjual.',
+                          actionLabel: 'Cari barang',
+                          onAction: () => context.go('/sell'),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            MirSpace.screen,
+                            MirSpace.s4,
+                            MirSpace.screen,
+                            MirSpace.s24,
+                          ),
+                          children: [
+                            for (final (i, line) in cart.lines.indexed) ...[
+                              MirCentered(
+                                maxWidth: 720,
+                                child: _LineCard(key: ObjectKey(line), line: line, index: i),
+                              ),
+                              const SizedBox(height: MirSpace.s12),
+                            ],
+                            MirCentered(
+                              maxWidth: 720,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () => context.go('/sell'),
+                                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Tambah barang lain'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: MirSpace.s8),
+                            MirCentered(maxWidth: 720, child: _EstimateNote()),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+          bottomNavigationBar: cart.isEmpty ? null : _TotalBar(total: cart.previewTotal),
         );
       },
     );
   }
 }
 
-class _CustomerRow extends StatelessWidget {
-  const _CustomerRow({required this.customer});
-  final Customer customer;
+class _EstimateNote extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(MirSpace.s12),
+      decoration: BoxDecoration(color: MirPalette.green50, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: cs.primary, size: 22),
+          const SizedBox(width: MirSpace.s12),
+          Expanded(
+            child: Text(
+              'Total ini perkiraan. Harga dan stok dicek ulang oleh sistem saat nota disimpan.',
+              style: MirType.caption.copyWith(color: MirPalette.ink900, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TotalBar extends StatelessWidget {
+  const _TotalBar({required this.total});
+  final int total;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Material(
-      color: cs.secondaryContainer,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => showCustomerPicker(context),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.md - 2),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: cs.onSecondaryContainer,
-                child: Icon(Icons.person_rounded, color: cs.secondaryContainer),
-              ),
-              const SizedBox(width: Space.md - 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pelanggan', style: t.bodySmall?.copyWith(color: cs.onSecondaryContainer)),
-                    Text(
-                      customer.name,
-                      style: t.titleMedium?.copyWith(color: cs.onSecondaryContainer),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        MirSpace.screen,
+        MirSpace.s12,
+        MirSpace.screen,
+        MirSpace.s12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: const BoxDecoration(
+        color: MirPalette.card,
+        border: Border(top: BorderSide(color: MirPalette.line)),
+      ),
+      child: MirCentered(
+        maxWidth: 640,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('Perkiraan total', style: MirType.body.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(width: MirSpace.s8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: MirSwap(
+                      id: total,
+                      child: Text(rupiah(total), style: MirType.numberM.copyWith(color: cs.primary)),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              Text('Ganti', style: t.labelLarge?.copyWith(color: cs.onSecondaryContainer)),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: MirSpace.s12),
+            MirPrimaryButton(
+              label: 'Lanjut ke pembayaran',
+              icon: Icons.payments_rounded,
+              onPressed: () => context.push('/checkout'),
+            ),
+          ],
         ),
       ),
     );
@@ -190,28 +213,16 @@ class _LineCard extends StatelessWidget {
   final int index;
 
   Future<void> _editNote(BuildContext context) async {
-    final ctrl = TextEditingController(text: line.note);
     final res = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Catatan barang'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(hintText: 'Contoh: karung dipisah, antar ke mobil'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Simpan')),
-        ],
-      ),
+      builder: (_) => _NoteDialog(initial: line.note),
     );
     if (res != null) CartController.instance.setNote(line, res);
   }
 
   void _remove(BuildContext context) {
     final cart = CartController.instance;
+    HapticFeedback.mediumImpact();
     cart.remove(line);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -226,89 +237,136 @@ class _LineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     final cart = CartController.instance;
     final p = line.product;
+    final image = p.imageAsset != null
+        ? AssetImage(p.imageAsset!) as ImageProvider
+        : p.imageUrl != null
+        ? ResizeImage(NetworkImage(p.imageUrl!), width: 160, policy: ResizeImagePolicy.fit)
+        : null;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.md, Space.md - 4, Space.xs, Space.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.xs, right: Space.md - 4),
-                  child: SizedBox(width: 60, height: 60, child: ProductImage(p, radius: Radii.md)),
+    return MirSoftCard(
+      padding: const EdgeInsets.fromLTRB(MirSpace.s12, MirSpace.s12, MirSpace.s4, MirSpace.s8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 56, height: 56, child: MirProductImage(image: image, radius: 14, showLabel: false)),
+              const SizedBox(width: MirSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: MirType.bodyStrong.copyWith(color: cs.onSurface, height: 1.25),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${rupiah(line.unit.price)} / ${line.unit.name}',
+                      style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Hapus ${p.name}',
+                onPressed: () => _remove(context),
+                icon: const Icon(Icons.delete_outline_rounded, color: MirPalette.dangerText),
+              ),
+            ],
+          ),
+          if (p.units.length > 1) ...[
+            const SizedBox(height: MirSpace.s8),
+            Wrap(
+              spacing: MirSpace.s8,
+              runSpacing: MirSpace.s8,
+              children: [
+                for (final u in p.units)
+                  ChoiceChip(label: Text(u.name), selected: line.unit == u, onSelected: (_) => cart.setUnit(line, u)),
+              ],
+            ),
+          ],
+          const SizedBox(height: MirSpace.s12),
+          Padding(
+            padding: const EdgeInsets.only(right: MirSpace.s8),
+            child: Row(
+              children: [
+                MirQtyField(
+                  value: line.qty,
+                  unit: line.unit.name,
+                  step: line.unit.step,
+                  min: line.unit.step,
+                  allowDecimal: line.unit.step < 1,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    cart.setQty(line, v);
+                  },
+                ),
+                const SizedBox(width: MirSpace.s8),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: Space.sm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.name, style: t.titleMedium),
-                        Text(
-                          '${rupiah(line.unit.price)} / ${line.unit.name}',
-                          style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ],
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: MirSwap(
+                        id: line.subtotal,
+                        child: Text(rupiah(line.subtotal), style: MirType.price.copyWith(color: cs.onSurface)),
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Hapus ${p.name}',
-                  onPressed: () => _remove(context),
-                  icon: Icon(Icons.delete_outline_rounded, color: cs.error),
                 ),
               ],
             ),
-            if (p.units.length > 1) ...[
-              const SizedBox(height: Space.sm),
-              Wrap(
-                spacing: Space.sm,
-                children: [
-                  for (final u in p.units)
-                    ChoiceChip(label: Text(u.name), selected: line.unit == u, onSelected: (_) => cart.setUnit(line, u)),
-                ],
-              ),
-            ],
-            const SizedBox(height: Space.md - 4),
-            Padding(
-              padding: const EdgeInsets.only(right: Space.md - 4),
-              child: Row(
-                children: [
-                  QtyStepper(
-                    value: line.qty,
-                    unit: line.unit.name,
-                    step: line.unit.step,
-                    onChanged: (v) => cart.setQty(line, v),
-                  ),
-                  const Spacer(),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(rupiah(line.subtotal), style: t.titleLarge?.copyWith(fontFeatures: kTabularFigures)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.xs),
-            TextButton.icon(
-              onPressed: () => _editNote(context),
-              icon: Icon(line.note.isEmpty ? Icons.edit_note_rounded : Icons.sticky_note_2_outlined),
-              label: Text(
-                line.note.isEmpty ? 'Tambah catatan' : line.note,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: MirSpace.s4),
+          TextButton.icon(
+            onPressed: () => _editNote(context),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            icon: Icon(line.note.isEmpty ? Icons.edit_note_rounded : Icons.sticky_note_2_outlined),
+            label: Text(line.note.isEmpty ? 'Tambah catatan' : line.note, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({required this.initial});
+  final String initial;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Catatan barang'),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        maxLines: 3,
+        decoration: const InputDecoration(hintText: 'Contoh: karung dipisah, antar ke mobil'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(context, _ctrl.text.trim()), child: const Text('Simpan')),
+      ],
     );
   }
 }

@@ -12,7 +12,6 @@ import '../../presentation/screens/sell/sell_screen.dart';
 import '../../presentation/screens/orders/orders_screen.dart';
 import '../../presentation/screens/history/history_screen.dart';
 import '../../presentation/screens/stock/stock_screen.dart';
-import '../../presentation/screens/stock/stock_opname_screen.dart';
 import '../../presentation/screens/sell/kasir_scan_screen.dart';
 import '../../presentation/screens/transaction/cart_screen.dart';
 import '../../presentation/screens/checkout/payment_screen.dart';
@@ -33,7 +32,7 @@ final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 /// - /splash, /login
 /// - Kerangka dengan navigasi bawah: /home, /sell, /orders, /history, /stock
 /// - Layar penuh di atas kerangka: /scanner, /cart, /checkout/*, /receipt,
-///   /stock/opname, /stock/receive, /stock/barcode, /settings
+///   /stock/receive, /settings, /gudang/scan, /barang/*
 class AppRouter {
   AppRouter._();
 
@@ -116,7 +115,6 @@ class AppRouter {
       GoRoute(path: '/checkout/transfer', builder: (_, _) => const QrisPaymentScreen()),
       GoRoute(path: '/receipt', builder: (_, _) => const SuccessReceiptScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
-      GoRoute(path: '/stock/opname', builder: (_, _) => const StockOpnameScreen()),
       GoRoute(
         path: '/stock/receive',
         builder: (_, _) => const ComingSoonScreen(
@@ -124,15 +122,6 @@ class AppRouter {
           icon: Icons.move_to_inbox_rounded,
           description: 'Pilih pembelian dari pemasok, lalu konfirmasi jumlah yang diterima. Stok bertambah otomatis.',
           prdRef: 'GDG-02',
-        ),
-      ),
-      GoRoute(
-        path: '/stock/barcode',
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'Daftar barcode',
-          icon: Icons.qr_code_2_rounded,
-          description: 'Tempelkan barcode ke produk yang belum punya. Barcode langsung dikenali di kasir.',
-          prdRef: 'GDG-05',
         ),
       ),
     ],

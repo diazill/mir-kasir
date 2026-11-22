@@ -12,6 +12,7 @@ import 'package:mirkasir/data/auth/session.dart';
 import 'package:mirkasir/data/auth/session_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_source.dart';
+import 'package:mirkasir/data/sales/sales.dart';
 import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
 import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
 import 'package:mirkasir/data/warehouse/warehouse_service.dart';
@@ -38,6 +39,7 @@ Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
       ),
       BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())..load()),
       BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))),
+      BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
     ],
     child: child,
   ),
@@ -49,6 +51,9 @@ Future<void> _settle(WidgetTester t) async {
 }
 
 void main() {
+  // Tes alur bayar memakai struk lokal (tanpa server).
+  setUpAll(() => CartController.localReceipts = true);
+
   testWidgets('login, jual, bayar tunai, struk', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
@@ -60,6 +65,7 @@ void main() {
         auth: const DemoAuthService(),
         sessionStore: MemorySessionStore(),
         warehouse: DemoWarehouseService(delay: Duration.zero),
+        sales: const EmptySalesService(),
       ),
     );
     expect(find.text('MirKasir'), findsOneWidget);
@@ -115,9 +121,7 @@ void main() {
     '/checkout/transfer',
     '/receipt',
     '/settings',
-    '/stock/opname',
     '/stock/receive',
-    '/stock/barcode',
   ]) {
     testWidgets('layar $path tampil rapi (360dp, teks 130%)', (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
@@ -127,7 +131,6 @@ void main() {
       final cart = CartController.instance..clear();
       cart.add(products[0], products[0].mainUnit, 2);
       cart.add(products[6], products[6].units[1], 1.5);
-      cart.setCustomer(customers.first);
       if (path == '/receipt') await tester.runAsync(() => cart.submit(paid: 2000000));
       if (path == '/checkout/transfer') cart.setMethod(PayMethod.qris);
 
@@ -191,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cek barang di rak'), findsOneWidget);
-    expect(find.byTooltip('Opname'), findsOneWidget);
+    expect(find.byTooltip('Lengkapi'), findsOneWidget);
     expect(find.byTooltip('Jual'), findsNothing);
     expect(tester.takeException(), isNull);
 

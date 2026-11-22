@@ -8,7 +8,10 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../../core/app_mode.dart';
 import '../../../core/design/widgets/mir_shell.dart';
 import '../../../data/auth/session_cubit.dart';
+import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
+import '../../../data/sales/sales.dart';
+import '../../../data/warehouse/warehouse_cubit.dart';
 
 /// Akun + printer thermal (POS-01, POS-07).
 class SettingsScreen extends StatefulWidget {
@@ -19,20 +22,28 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String _paper = '58';
-  bool _autoPrint = true;
-  bool _connecting = false;
-  String? _printer;
+  bool _reloading = false;
 
-  Future<void> _connect() async {
-    // TODO(POS-07): cari printer Bluetooth (paket ESC/POS menunggu model printer).
-    setState(() => _connecting = true);
-    await Future.delayed(const Duration(milliseconds: 1200));
+  /// Muat ulang katalog, data barang, dan nota hari ini dari server.
+  Future<void> _reload() async {
+    if (_reloading) return;
+    setState(() => _reloading = true);
+    final catalog = context.read<CatalogCubit>();
+    final warehouse = context.read<WarehouseCubit>();
+    final sales = context.read<SalesCubit>();
+    await Future.wait([catalog.load(), warehouse.load(), sales.load()]);
     if (!mounted) return;
-    setState(() {
-      _connecting = false;
-      _printer = 'RPP02N (contoh)';
-    });
+    setState(() => _reloading = false);
+    final failed = catalog.state.status == CatalogStatus.failure || warehouse.state.status == WhStatus.failure;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failed
+              ? (catalog.state.error?.message ?? warehouse.state.error?.message ?? 'Sebagian data gagal dimuat.')
+              : 'Data terbaru sudah dimuat',
+        ),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -45,7 +56,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            // Teks putih di atas merah; warna bawaan tombol tidak terbaca di latar merah.
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Keluar'),
           ),
@@ -54,6 +69,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (ok == true && mounted) {
       CartController.instance.clear();
+      // Penjualan staf sebelumnya tidak boleh terlihat oleh akun berikutnya.
+      context.read<SalesCubit>().reset();
       await context.read<SessionCubit>().logout();
       if (mounted) context.go('/login');
     }
@@ -109,83 +126,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: Space.lg),
           const SectionHeader('Printer struk'),
+          // POS-07 menunggu model printer thermal dibeli: belum ada pencarian printer palsu.
           Card(
             child: Padding(
               padding: const EdgeInsets.all(Space.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      IconTile(Icons.print_rounded, tone: _printer == null ? Tone.neutral : Tone.success, size: 52),
-                      const SizedBox(width: Space.md - 2),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_printer ?? 'Belum terhubung', style: t.titleMedium),
-                            Text(
-                              _printer == null ? 'Printer thermal Bluetooth' : 'Terhubung lewat Bluetooth',
-                              style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.md),
-                  Text('Ukuran kertas', style: t.titleSmall),
-                  const SizedBox(height: Space.sm),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: '58', label: Text('58 mm')),
-                      ButtonSegment(value: '80', label: Text('80 mm')),
-                    ],
-                    selected: {_paper},
-                    onSelectionChanged: (s) => setState(() => _paper = s.first),
-                  ),
-                  const SizedBox(height: Space.md),
-                  if (_printer == null)
-                    FilledButton.icon(
-                      onPressed: _connecting ? null : _connect,
-                      icon: _connecting
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : const Icon(Icons.bluetooth_searching_rounded),
-                      label: Text(_connecting ? 'Mencari printer…' : 'Cari printer'),
-                    )
-                  else
-                    Row(
+                  const IconTile(Icons.print_disabled_outlined, tone: Tone.neutral, size: 52),
+                  const SizedBox(width: Space.md - 2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => setState(() => _printer = null),
-                            child: const Text('Putuskan'),
-                          ),
-                        ),
-                        const SizedBox(width: Space.sm),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () => ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(const SnackBar(content: Text('Mencetak halaman uji…'))),
-                            child: const Text('Cetak uji'),
-                          ),
+                        Text('Belum didukung', style: t.titleMedium),
+                        Text(
+                          'Cetak struk aktif setelah model printer thermal dipilih.',
+                          style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
+                  ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: Space.sm),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: SwitchListTile(
-              value: _autoPrint,
-              onChanged: (v) => setState(() => _autoPrint = v),
-              contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-              title: const Text('Cetak otomatis'),
-              subtitle: const Text('Struk langsung dicetak setelah transaksi tersimpan'),
             ),
           ),
           const SizedBox(height: Space.lg),
@@ -204,9 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.sync_rounded),
                   title: const Text('Muat ulang data produk'),
                   subtitle: const Text('Ambil harga dan stok terbaru'),
-                  onTap: () => ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Data produk diperbarui'))),
+                  onTap: _reload,
                 ),
               ],
             ),

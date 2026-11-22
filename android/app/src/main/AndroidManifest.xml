@@ -2,7 +2,7 @@
     <!-- Wajib untuk memanggil API Laravel. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="mirkasir"
+        android:label="MIR Kasir"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

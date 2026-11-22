@@ -20,8 +20,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.mirkasir"
+        // ID unik aplikasi di HP/Play Store. Jangan diubah lagi setelah dipasang di HP staf:
+        // ID berbeda = aplikasi berbeda (data login tidak ikut).
+        applicationId = "id.mir.kasir"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

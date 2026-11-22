@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+
+import '../api/mir_api.dart';
 import 'mock_data.dart';
 
 // SEMENTARA: state keranjang sederhana untuk tampilan.
@@ -56,11 +58,21 @@ class CartController extends ChangeNotifier {
   Customer customer = walkIn;
   PayMethod method = PayMethod.tunai;
   Receipt? lastReceipt;
-  int _seq = 25;
+  int _seq = 1;
 
-  /// TODO(POS-06): POST /pos/transactions dengan Idempotency-Key.
-  /// Kirim ID produk, satuan, jumlah, pelanggan, pembayaran. Bukan harga.
+  /// Struk lokal tanpa server. Hanya untuk mode demo (`MIR_DEMO=true`) dan tes.
+  /// Di aplikasi asli nota tidak boleh tampak "tersimpan" sebelum server menerimanya.
+  static bool localReceipts = const bool.fromEnvironment('MIR_DEMO');
+
+  /// TODO(POS-03): POST /pos/transactions dengan Idempotency-Key.
+  /// Kirim product_unit_id, jumlah, cara bayar, uang diterima. Bukan harga.
   Future<Receipt> submit({required int paid}) async {
+    if (!localReceipts) {
+      throw const ApiException(
+        'BELUM_TERSAMBUNG',
+        'Nota belum bisa disimpan: penyimpanan nota ke server belum tersambung di aplikasi ini.',
+      );
+    }
     await Future.delayed(const Duration(milliseconds: 900));
     final r = Receipt(
       number: 'TRX-${(_seq++).toString().padLeft(4, '0')}',

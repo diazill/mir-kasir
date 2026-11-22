@@ -530,7 +530,7 @@ class _ScannedRow extends StatelessWidget {
   }
 }
 
-/// − jumlah + ringkas (tombol 44dp). Kurang dari 1 → baris dihapus.
+/// − jumlah + dalam satu pil (tombol bulat 44dp). Di jumlah 1 tombol kiri jadi hapus (merah).
 class _MiniStepper extends StatelessWidget {
   const _MiniStepper({required this.line});
   final CartLine line;
@@ -539,37 +539,53 @@ class _MiniStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cart = CartController.instance;
-    Widget btn(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+    final last = line.qty <= 1;
+    Widget btn(IconData icon, String tip, Color bg, Color fg, VoidCallback onTap) => Tooltip(
       message: tip,
       child: MirPressable(
-        onTap: onTap,
-        color: MirPalette.green50,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        color: bg,
+        shape: const CircleBorder(),
         semanticLabel: tip,
-        child: SizedBox(width: 44, height: 44, child: Icon(icon, color: cs.primary)),
+        child: SizedBox(width: 44, height: 44, child: Icon(icon, color: fg, size: 22)),
       ),
     );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        btn(
-          line.qty <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded,
-          line.qty <= 1 ? 'Hapus ${line.product.name}' : 'Kurangi ${line.product.name}',
-          () => cart.setQty(line, line.qty - 1),
-        ),
-        SizedBox(
-          width: 40,
-          child: MirSwap(
-            id: line.qty,
-            child: Text(
-              qty(line.qty),
-              textAlign: TextAlign.center,
-              style: MirType.bodyStrong.copyWith(color: cs.onSurface, fontWeight: FontWeight.w800),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const ShapeDecoration(color: MirPalette.canvas, shape: StadiumBorder()),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          btn(
+            last ? Icons.delete_outline_rounded : Icons.remove_rounded,
+            last ? 'Hapus ${line.product.name}' : 'Kurangi ${line.product.name}',
+            last ? MirPalette.dangerBg : MirPalette.white,
+            last ? MirPalette.dangerText : cs.onSurface,
+            () => cart.setQty(line, line.qty - 1),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 36),
+            child: MirSwap(
+              id: line.qty,
+              child: Text(
+                qty(line.qty),
+                textAlign: TextAlign.center,
+                style: MirType.bodyStrong.copyWith(color: cs.onSurface, fontWeight: FontWeight.w800),
+              ),
             ),
           ),
-        ),
-        btn(Icons.add_rounded, 'Tambah ${line.product.name}', () => cart.setQty(line, line.qty + 1)),
-      ],
+          btn(
+            Icons.add_rounded,
+            'Tambah ${line.product.name}',
+            cs.primary,
+            cs.onPrimary,
+            () => cart.setQty(line, line.qty + 1),
+          ),
+        ],
+      ),
     );
   }
 }
