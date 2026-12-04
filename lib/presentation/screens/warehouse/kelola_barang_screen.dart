@@ -117,7 +117,11 @@ class _KelolaBarangScreenState extends State<KelolaBarangScreen> {
                         )
                       : MirEmptyState(
                           icon: Icons.task_alt_rounded,
-                          title: _filter == WhFilter.incomplete ? 'Semua barang sudah lengkap' : 'Tidak ada barang',
+                          title: _filter == WhFilter.incomplete
+                              ? 'Semua barang sudah lengkap'
+                              : _filter == WhFilter.inactive
+                              ? 'Tidak ada barang nonaktif'
+                              : 'Tidak ada barang',
                           message: _filter == WhFilter.incomplete
                               ? 'Barcode, foto, dan stok semua barang sudah terisi.'
                               : 'Tidak ada barang di saringan "${_filter.label}".',
@@ -325,6 +329,44 @@ class _Summary extends StatelessWidget {
               ],
             ),
           ),
+          if (state.count(WhFilter.inactive) > 0) ...[
+            const SizedBox(height: MirSpace.s12),
+            // Barang baru masuk nonaktif dengan harga perkiraan: dicek gudang, diaktifkan owner.
+            MirPressable(
+              onTap: () => onFilter(filter == WhFilter.inactive ? WhFilter.incomplete : WhFilter.inactive),
+              color: filter == WhFilter.inactive ? MirStatus.warning.bg : const Color(0xFFFFF8EC),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: MirStatus.warning.fg.withValues(alpha: 0.35)),
+              ),
+              semanticLabel: '${state.count(WhFilter.inactive)} barang nonaktif perlu dicek. Ketuk untuk menyaring.',
+              child: Padding(
+                padding: const EdgeInsets.all(MirSpace.s12),
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_outlined, color: MirStatus.warning.fg),
+                    const SizedBox(width: MirSpace.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${state.count(WhFilter.inactive)} barang nonaktif perlu dicek',
+                            style: MirType.bodyStrong.copyWith(color: MirStatus.warning.fg),
+                          ),
+                          Text(
+                            'Periksa nama dan harga perkiraannya. Owner yang mengaktifkan.',
+                            style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: MirStatus.warning.fg),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (todo.isNotEmpty) ...[
             const SizedBox(height: MirSpace.s12),
             // Satu per satu, otomatis lanjut: jauh lebih cepat untuk persiapan awal.
@@ -405,7 +447,8 @@ class _BarangRow extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${p.title}. Barcode ${p.hasBarcode ? 'ada' : 'belum ada'}, foto ${p.hasPhoto ? 'ada' : 'belum ada'}, '
+          '${p.title}${p.isActive ? '' : ', nonaktif'}. '
+          'Barcode ${p.hasBarcode ? 'ada' : 'belum ada'}, foto ${p.hasPhoto ? 'ada' : 'belum ada'}, '
           'stok ${qtyUnit(p.currentStock, p.baseUnitName)}.',
       excludeSemantics: true,
       child: MirSoftCard(
@@ -426,6 +469,10 @@ class _BarangRow extends StatelessWidget {
                     style: MirType.item.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700, height: 1.2),
                   ),
                   const SizedBox(height: 6),
+                  if (!p.isActive) ...[
+                    const WhPill(label: 'Nonaktif', status: MirStatus.warning),
+                    const SizedBox(height: 4),
+                  ],
                   WhStatusRow(product: p),
                 ],
               ),

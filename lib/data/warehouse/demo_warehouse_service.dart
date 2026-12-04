@@ -213,4 +213,120 @@ class DemoWarehouseService implements WarehouseService {
       imageCount: updated.imageCount,
     );
   }
+
+  // ---- Edit barang (meniru WarehouseProductController) ----
+
+  /// Kolom yang tidak ada di WhProduct: deskripsi, berat, unggulan, id kategori/merek.
+  final Map<int, Map<String, Object?>> _extra = {};
+  final Map<int, List<PriceTier>> _tiers = {};
+
+  /// Jumlah panggilan PATCH (tes: konflik tidak boleh dikirim ulang otomatis).
+  int updateCalls = 0;
+
+  late final List<NamedRef> _categories = [
+    for (final (i, c) in {for (final p in _products) p.category}.whereType<String>().indexed) NamedRef(i + 1, c),
+  ];
+  late final List<NamedRef> _brands = [
+    for (final (i, b) in {for (final p in _products) p.brand}.whereType<String>().indexed) NamedRef(i + 1, b),
+  ];
+
+  EditUnit _editUnit(WhProduct p, WhUnit u) {
+    final tiers = _tiers[u.id] ?? const <PriceTier>[];
+    final retail = tiers.where((t) => t.type == PriceType.eceran && t.minQty <= 1).firstOrNull;
+    return EditUnit(
+      productUnitId: u.id,
+      unitName: u.name,
+      conversionQty: u.conversionQty,
+      baseUnitName: p.baseUnitName,
+      barcode: u.barcode,
+      allowDecimal: u.allowDecimal,
+      isSellable: u.isSellable,
+      price: retail?.price ?? (p.price * u.conversionQty).round(),
+      tiers: tiers,
+    );
+  }
+
+  ProductEdit _edit(WhProduct p) {
+    final x = _extra[p.id] ?? const {};
+    return ProductEdit(
+      id: p.id,
+      title: p.title,
+      blurb: x['blurb'] as String?,
+      price: p.price,
+      weightGram: (x['weight_gram'] as int?) ?? 1000,
+      minStock: p.minStock == 0 ? null : p.minStock,
+      currentStock: p.currentStock,
+      isActive: p.isActive,
+      isBest: x['is_best_product'] == true,
+      category: _categories.where((c) => c.name == p.category).firstOrNull,
+      brand: _brands.where((b) => b.name == p.brand).firstOrNull,
+      units: [for (final u in p.units) _editUnit(p, u)],
+      imageUrl: p.imageUrl,
+      imageCount: p.imageCount,
+    );
+  }
+
+  @override
+  Future<ProductEdit> fetchEdit(int productId) async {
+    await _wait();
+    return _edit(_product(productId));
+  }
+
+  @override
+  Future<ProductEdit> updateProduct(int productId, Map<String, Object?> changes, Map<String, Object?> expected) async {
+    await _wait();
+    updateCalls++;
+    final p = _product(productId);
+    final now = _edit(p).fields;
+    final conflicts = <String, Object?>{
+      for (final e in expected.entries)
+        if (changes.containsKey(e.key) && !_same(now[e.key], e.value)) e.key: now[e.key],
+    };
+    if (conflicts.isNotEmpty) {
+      throw ProductConflictException(
+        ApiException(
+          'DATA_SUDAH_BERUBAH',
+          'Data barang sudah diubah orang lain. Muat ulang lalu ulangi perubahan.',
+          status: 409,
+          details: conflicts,
+        ),
+      );
+    }
+    final c = changes;
+    final updated = p.copyWith(
+      title: c['title'] as String?,
+      price: c['price'] as int?,
+      minStock: c.containsKey('min_stock') ? ((c['min_stock'] as num?)?.toDouble() ?? 0) : null,
+      isActive: c['is_active'] as bool?,
+      category: _categories.where((x) => x.id == c['category_id']).firstOrNull?.name,
+      clearCategory: c.containsKey('category_id') && c['category_id'] == null,
+      brand: _brands.where((x) => x.id == c['brand_id']).firstOrNull?.name,
+      clearBrand: c.containsKey('brand_id') && c['brand_id'] == null,
+    );
+    _put(updated);
+    final x = _extra[productId] ??= {};
+    for (final k in ['blurb', 'weight_gram', 'is_best_product']) {
+      if (c.containsKey(k)) x[k] = c[k];
+    }
+    return _edit(updated);
+  }
+
+  static bool _same(Object? a, Object? b) => a is num && b is num ? a.toDouble() == b.toDouble() : a == b;
+
+  /// Tes: tiru perubahan dari dashboard oleh orang lain.
+  void changeOnServer(int productId, {int? price}) => _put(_product(productId).copyWith(price: price));
+
+  @override
+  Future<EditUnit> setUnitPrices(int productUnitId, List<PriceTier> tiers) async {
+    await _wait();
+    final p = _products.firstWhere((p) => p.units.any((u) => u.id == productUnitId));
+    _tiers[productUnitId] = List.of(tiers);
+    return _editUnit(p, p.units.firstWhere((u) => u.id == productUnitId));
+  }
+
+  @override
+  Future<List<NamedRef>> fetchCategories() async => _categories;
+
+  @override
+  Future<List<NamedRef>> fetchBrands() async => _brands;
 }

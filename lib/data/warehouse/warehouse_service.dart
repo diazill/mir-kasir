@@ -3,7 +3,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../api/mir_api.dart';
+import 'product_edit.dart';
 import 'warehouse_models.dart';
+
+export 'product_edit.dart';
 
 /// Barcode sudah terpasang di satuan produk lain.
 class BarcodeTakenException extends ApiException {
@@ -49,6 +52,19 @@ abstract interface class WarehouseService {
     bool? isPrimary,
     void Function(double progress)? onProgress,
   });
+
+  /// Isi form edit (`GET /products/{id}/edit`), termasuk barang nonaktif.
+  Future<ProductEdit> fetchEdit(int productId);
+
+  /// Ubah data barang. [changes] hanya kolom yang berubah; [expected] = nilai lamanya.
+  /// Bentrok dengan perubahan orang lain → [ProductConflictException].
+  Future<ProductEdit> updateProduct(int productId, Map<String, Object?> changes, Map<String, Object?> expected);
+
+  /// Ganti seluruh daftar harga satu satuan. Kosong = harga dasar × isi.
+  Future<EditUnit> setUnitPrices(int productUnitId, List<PriceTier> tiers);
+
+  Future<List<NamedRef>> fetchCategories();
+  Future<List<NamedRef>> fetchBrands();
 }
 
 class ApiWarehouseService implements WarehouseService {
@@ -163,4 +179,40 @@ class ApiWarehouseService implements WarehouseService {
     final json = await _api.postForm('/products/$productId/images', form, onProgress: onProgress);
     return UploadedImage.fromJson(json);
   }
+
+  @override
+  Future<ProductEdit> fetchEdit(int productId) async {
+    final json = await _api.getJson('/products/$productId/edit');
+    return ProductEdit.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<ProductEdit> updateProduct(int productId, Map<String, Object?> changes, Map<String, Object?> expected) async {
+    try {
+      final json = await _api.patchJson('/products/$productId', {...changes, 'expected': expected});
+      return ProductEdit.fromJson(json['data'] as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      if (e.code == 'DATA_SUDAH_BERUBAH') throw ProductConflictException(e);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<EditUnit> setUnitPrices(int productUnitId, List<PriceTier> tiers) async {
+    final json = await _api.putJson('/product-units/$productUnitId/prices', {
+      'prices': [for (final t in tiers) t.toJson()],
+    });
+    return EditUnit.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  Future<List<NamedRef>> _refs(String path) async {
+    final json = await _api.getJson(path);
+    return [for (final r in (json['data'] as List? ?? const [])) ?NamedRef.fromJson(r)];
+  }
+
+  @override
+  Future<List<NamedRef>> fetchCategories() => _refs('/categories');
+
+  @override
+  Future<List<NamedRef>> fetchBrands() => _refs('/brands');
 }

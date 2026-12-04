@@ -11,13 +11,19 @@ const kMirApiUrl = String.fromEnvironment('MIR_API_URL', defaultValue: 'https://
 /// atau kode lokal `TIDAK_ADA_KONEKSI` / `WAKTU_HABIS` / `SERVER_GAGAL`.
 /// Aplikasi memeriksa [code], bukan status HTTP (status bisa berbeda antar endpoint).
 class ApiException implements Exception {
-  const ApiException(this.code, this.message, {this.status, this.details});
+  const ApiException(this.code, this.message, {this.status, this.details, this.errors});
   final String code;
   final String message;
   final int? status;
 
   /// Isi `details` dari server (mis. pemilik barcode pada `BARCODE_SUDAH_DIPAKAI`).
   final Map<String, dynamic>? details;
+
+  /// Pesan validasi per kolom (422 `errors`), mis. `{'price': ['Harga di luar batas wajar.']}`.
+  final Map<String, List<String>>? errors;
+
+  /// Pesan pertama untuk [field], untuk ditampilkan di bawah kolomnya.
+  String? fieldError(String field) => errors?[field]?.firstOrNull;
 
   /// Gagal karena jaringan: aman dicoba ulang dengan kunci idempotensi yang sama.
   bool get isNetwork => code == 'TIDAK_ADA_KONEKSI' || code == 'WAKTU_HABIS';
@@ -92,6 +98,9 @@ class MirApi {
   Future<Map<String, dynamic>> putJson(String path, Object? body, {Map<String, String>? headers}) =>
       _send((o) => _dio.put<Object?>(path, data: body, options: o), Options(headers: _headers(headers)));
 
+  Future<Map<String, dynamic>> patchJson(String path, Object? body, {Map<String, String>? headers}) =>
+      _send((o) => _dio.patch<Object?>(path, data: body, options: o), Options(headers: _headers(headers)));
+
   /// Unggah berkas (multipart/form-data). [onProgress] 0..1.
   Future<Map<String, dynamic>> postForm(String path, FormData form, {void Function(double)? onProgress}) => _send(
     (o) => _dio.post<Object?>(
@@ -122,6 +131,7 @@ ApiException toApiException(DioException e) {
           _firstValidationMessage(body) ?? body['message'] as String,
           status: status,
           details: details is Map<String, dynamic> ? details : null,
+          errors: _validationErrors(body),
         );
       }
       return ApiException(
@@ -132,6 +142,15 @@ ApiException toApiException(DioException e) {
     default:
       return const ApiException('TIDAK_ADA_KONEKSI', 'Gagal menghubungi server. Coba lagi.');
   }
+}
+
+Map<String, List<String>>? _validationErrors(Map body) {
+  final errors = body['errors'];
+  if (errors is! Map) return null;
+  return {
+    for (final e in errors.entries)
+      if (e.value is List) '${e.key}': [for (final m in e.value as List) '$m'],
+  };
 }
 
 /// Untuk 422 validasi: pesan field pertama lebih jelas daripada "Data tidak valid".

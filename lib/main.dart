@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/printing/printer.dart';
 import 'core/routes/app_router.dart';
 import 'core/design/theme/mir_theme.dart';
 import 'data/api/mir_api.dart';
@@ -39,13 +40,24 @@ const kMirDemo = bool.fromEnvironment('MIR_DEMO');
 /// login ikut terkirim ke katalog, gudang, dan kasir.
 /// Parameter diisi oleh tes; kosong = API Laravel (atau demo bila MIR_DEMO).
 class MirKasirApp extends StatefulWidget {
-  const MirKasirApp({super.key, this.catalog, this.auth, this.sessionStore, this.warehouse, this.sales});
+  const MirKasirApp({
+    super.key,
+    this.catalog,
+    this.auth,
+    this.sessionStore,
+    this.warehouse,
+    this.sales,
+    this.printerPort,
+    this.printerStore,
+  });
 
   final CatalogSource? catalog;
   final AuthService? auth;
   final SessionStore? sessionStore;
   final WarehouseService? warehouse;
   final SalesService? sales;
+  final PrinterPort? printerPort;
+  final PrinterStore? printerStore;
 
   @override
   State<MirKasirApp> createState() => _MirKasirAppState();
@@ -78,6 +90,13 @@ class _MirKasirAppState extends State<MirKasirApp> {
           BlocProvider(create: (_) => WarehouseCubit(_warehouse)),
           // Nota hari ini (Beranda kasir, Riwayat).
           BlocProvider(create: (_) => SalesCubit(_sales)),
+          // Printer thermal Bluetooth (label barcode; struk menyusul).
+          BlocProvider(
+            create: (_) => PrinterCubit(
+              widget.printerPort ?? const BluetoothPrinterPort(),
+              widget.printerStore ?? (kMirDemo ? MemoryPrinterStore() : const SecurePrinterStore()),
+            )..restore(),
+          ),
         ],
         child: MaterialApp.router(
           title: 'MirKasir',

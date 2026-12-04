@@ -52,7 +52,11 @@ class _BarangDetailScreenState extends State<BarangDetailScreen> {
       final pad = MirLayout.hPadding(MediaQuery.sizeOf(context).width, max: 960);
       content = ListView(
         padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, MirSpace.s24 + MediaQuery.paddingOf(context).bottom),
-        children: [BarangSections(product: p)],
+        children: [
+          _DataCard(product: p),
+          const SizedBox(height: MirSpace.gap),
+          BarangSections(product: p),
+        ],
       );
     }
 
@@ -134,6 +138,55 @@ class BarangSections extends StatelessWidget {
     final w = [for (final c in cards) c.$2];
     // Tablet: kartu pertama di kiri, sisanya di kanan.
     return MirTwoPane(start: [w.first], end: w.sublist(1));
+  }
+}
+
+/// Ringkasan data barang (status, harga dasar, stok minimum) + pintu ke layar Ubah barang.
+class _DataCard extends StatelessWidget {
+  const _DataCard({required this.product});
+  final WhProduct product;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final p = product;
+    final base = p.baseUnitName.toLowerCase();
+    return MirSoftCard(
+      padding: const EdgeInsets.fromLTRB(MirSpace.s16, MirSpace.s12, MirSpace.s16, MirSpace.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: MirSpace.s8,
+            runSpacing: MirSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              WhPill(label: p.isActive ? 'Aktif' : 'Nonaktif', status: p.isActive ? MirStatus.ok : MirStatus.warning),
+              Text('${rupiah(p.price)} / $base', style: MirType.price.copyWith(color: cs.onSurface)),
+              if (p.minStock > 0)
+                Text(
+                  'Stok min. ${qtyUnit(p.minStock, p.baseUnitName)}',
+                  style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                ),
+            ],
+          ),
+          if (!p.isActive) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Belum tampil di kasir dan toko online. Periksa nama dan harganya.',
+              style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+          const SizedBox(height: MirSpace.s12),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/barang/${p.id}/ubah'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Ubah data & harga'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -94,10 +94,10 @@ Terakhir diperbarui: 15 November 2026
 ### POS-07 Struk — `[~]`
 - [ ] Kepala struk dari server (nama toko, alamat, telepon, catatan kaki) → prompt `docs/07` §2
 - [x] Tampilan struk: nomor, item, total, pembayaran, kembalian/sisa
-- [ ] Cetak ke printer thermal Bluetooth (paket ESC/POS) 🔒 (PRD Q1)
+- [ ] Cetak struk ke printer thermal Bluetooth (printer: Smartcom portabel 80 mm; jalur cetak sudah ada lewat label barcode)
 - [ ] Izin Bluetooth di `AndroidManifest`
 - [ ] Kirim lewat WhatsApp
-- [~] Pengaturan printer: tampilan ada, koneksi simulasi
+- [x] Pengaturan printer: pilih printer Bluetooth yang sudah dipasangkan, diingat di HP, cetak uji
 
 ### POS-08 Riwayat transaksi — `[~]`
 - [x] Daftar transaksi hari ini, cari nota/pelanggan, detail
@@ -149,6 +149,14 @@ Terakhir diperbarui: 15 November 2026
 - [x] Scan barcode baru → pilih barang + kemasan → `PUT /product-units/{id}/barcode`; bentrok → dialog pemilik
 - [x] Scan dari detail barang langsung ke kemasan tertentu; ganti barcode minta konfirmasi
 - [x] Tambahan: foto barang dari kamera/galeri → `POST /products/{id}/images` dengan progres
+
+### GDG-06 Ubah data barang dan harga per satuan (permintaan pemilik, 1 Des 2026) — `[~]`
+- [x] Layar Ubah barang (`/barang/:id/ubah`) dari detail barang; `GET /products/{id}/edit`
+- [x] `PATCH /products/{id}` hanya kolom berubah + `expected`; 409 `DATA_SUDAH_BERUBAH` → nilai terbaru tampil, tidak dikirim ulang otomatis
+- [x] Harga per satuan (eceran/grosir) → `PUT /product-units/{id}/prices`; label "harga khusus" / "dasar × isi"
+- [x] Konfirmasi bila harga berubah > 30%; saklar aktif hanya owner/admin; offline → "Butuh koneksi internet…"
+- [x] Saringan "Nonaktif" + kartu "N barang nonaktif perlu dicek" di Kelola barang
+- [ ] Endpoint edit belum di-deploy (live masih 404) → uji di HP setelah dashboard di-deploy
 
 ---
 
@@ -221,7 +229,8 @@ Sudah dicek di luar PRD:
 - [ ] `dio` — ada di pubspec, belum dipakai
 - [ ] `mobile_scanner` — ada di pubspec, belum dipakai
 - [ ] `flutter_secure_storage` — belum terpasang
-- [ ] Paket ESC/POS — `blue_thermal_printer` ada di pubspec, belum dipakai; menunggu model printer
+- [x] Printer: `blue_thermal_printer` diganti `print_bluetooth_thermal` (disetujui pemilik 1 Des 2026); perintah ESC/POS ditulis sendiri (`lib/core/printing/escpos.dart`)
+- [x] Cetak label barcode dari detail barang (jumlah label 1–50; EAN-13 sebagai gambar, kode lain CODE128)
 - [ ] Putuskan nasib `hive`, `hive_flutter`, `sentry_flutter`, `equatable`, `flutter_bloc` (terpasang, tidak dipakai tampilan)
 
 ## 8. Pembersihan dan rilis

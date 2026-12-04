@@ -26,6 +26,10 @@ enum _Filter {
   final String label;
 }
 
+/// " · per 14.05" : jam stok terakhir diambil dari server.
+String _at(DateTime? t) =>
+    t == null ? '' : ' · per ${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+
 bool _low(WhProduct p) => !p.stockEmpty && p.minStock > 0 && p.currentStock <= p.minStock;
 
 class _StockScreenState extends State<StockScreen> {
@@ -70,7 +74,10 @@ class _StockScreenState extends State<StockScreen> {
 
     final Widget body;
     if (firstLoad) {
-      body = MirSkeletonList(padding: pad.copyWith(top: MirSpace.s4), label: 'Memuat stok');
+      body = MirSkeletonList(
+        padding: pad.copyWith(top: MirSpace.s4),
+        label: 'Memuat stok',
+      );
     } else if (wh.status == WhStatus.failure && wh.products.isEmpty) {
       body = MirErrorState(
         title: 'Stok gagal dimuat',
@@ -108,7 +115,7 @@ class _StockScreenState extends State<StockScreen> {
             Padding(
               padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s8, pad.right, 0),
               child: MirGreetingHeader(
-                caption: wh.products.isEmpty ? 'Cek stok barang' : '${wh.products.length} barang',
+                caption: wh.products.isEmpty ? 'Cek stok barang' : '${wh.products.length} barang${_at(wh.loadedAt)}',
                 title: 'Stok',
               ),
             ),

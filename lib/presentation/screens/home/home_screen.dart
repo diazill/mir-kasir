@@ -261,7 +261,8 @@ class _GudangBodyState extends State<_GudangBody> {
     final cs = Theme.of(context).colorScheme;
     final wh = context.watch<WarehouseCubit>().state;
     final list = wh.products;
-    final loading = wh.status == WhStatus.initial || wh.status == WhStatus.loading;
+    // Muat ulang di latar (data lama masih ada): angka lama tetap tampil.
+    final loading = list.isEmpty && (wh.status == WhStatus.initial || wh.status == WhStatus.loading);
 
     // Semua angka dari data barang asli (GET /sync/catalog).
     final total = list.length;

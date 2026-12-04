@@ -37,7 +37,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     final Widget body;
     if (firstLoad) {
-      body = MirSkeletonList(padding: pad.copyWith(top: MirSpace.s4), label: 'Memuat riwayat');
+      body = MirSkeletonList(
+        padding: pad.copyWith(top: MirSpace.s4),
+        label: 'Memuat riwayat',
+      );
     } else if (sales.status == SalesStatus.failure && sales.rows.isEmpty) {
       body = MirErrorState(
         title: 'Riwayat gagal dimuat',

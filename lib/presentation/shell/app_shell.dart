@@ -99,19 +99,68 @@ class AppShell extends StatelessWidget {
           }
         }
 
-        return Scaffold(
-          body: shell,
-          // Pindah mode: tujuan navigasi berganti dengan pudar-silang.
-          bottomNavigationBar: MirSwap(
-            id: mode,
-            offsetY: 0,
-            alignment: Alignment.bottomCenter,
-            child: MirDockNav(items: items, currentIndex: selected, onTap: onSelect),
+        // Tab yang menampilkan angka stok: Stok, dan Beranda Mode Gudang.
+        final showsStock = shell.currentIndex == _stockBranch || (!kasir && shell.currentIndex == 0);
+
+        return _StockFreshness(
+          active: showsStock,
+          child: Scaffold(
+            body: shell,
+            // Pindah mode: tujuan navigasi berganti dengan pudar-silang.
+            bottomNavigationBar: MirSwap(
+              id: mode,
+              offsetY: 0,
+              alignment: Alignment.bottomCenter,
+              child: MirDockNav(items: items, currentIndex: selected, onTap: onSelect),
+            ),
           ),
         );
       },
     );
   }
+}
+
+/// Stok di server berubah terus (penjualan HP lain, pesanan toko online, koreksi di admin).
+/// Saat tab yang menampilkan stok dibuka, atau aplikasi kembali dari latar belakang,
+/// daftar dimuat ulang bila sudah lebih dari 1 menit. Data lama tetap tampil selama memuat.
+class _StockFreshness extends StatefulWidget {
+  const _StockFreshness({required this.active, required this.child});
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_StockFreshness> createState() => _StockFreshnessState();
+}
+
+class _StockFreshnessState extends State<_StockFreshness> {
+  late final AppLifecycleListener _life = AppLifecycleListener(onResume: _refresh);
+
+  void _refresh() {
+    if (!mounted || !widget.active) return;
+    context.read<WarehouseCubit>().refreshIfStale();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void didUpdateWidget(covariant _StockFreshness old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Isi tab disusun berjajar seperti lembaran (PageView), meniru myKamusPersonal:

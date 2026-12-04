@@ -41,11 +41,11 @@ dependencies:
   dio: ^5.9.2
   sentry_flutter: ^8.14.2
   mobile_scanner: ^7.2.0
-  blue_thermal_printer: ^1.2.3
   intl: ^0.20.2
   equatable: ^2.0.8
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
+  print_bluetooth_thermal: ^1.2.5
 
 dev_dependencies:
   flutter_test:

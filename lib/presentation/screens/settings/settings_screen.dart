@@ -8,6 +8,10 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../../core/app_mode.dart';
 import '../../../core/design/widgets/mir_shell.dart';
 import '../../../data/auth/session_cubit.dart';
+import '../../../core/printing/escpos.dart';
+import '../../../core/printing/printer.dart';
+import '../../../core/printing/printer_ui.dart';
+import '../../../core/utils/ean13.dart';
 import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/sales/sales.dart';
@@ -23,6 +27,13 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _reloading = false;
+
+  /// Halaman uji: teks + barcode contoh, untuk memastikan printer tersambung dan barcode terbaca.
+  List<int> _testPage() => labelBytes(
+    title: 'Tes printer MIR Kasir',
+    unitLine: 'Scan barcode ini dengan HP: harus terbaca',
+    barcode: storeBarcodeFor(1),
+  );
 
   /// Muat ulang katalog, data barang, dan nota hari ini dari server.
   Future<void> _reload() async {
@@ -125,28 +136,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: Space.lg),
-          const SectionHeader('Printer struk'),
-          // POS-07 menunggu model printer thermal dibeli: belum ada pencarian printer palsu.
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.md),
-              child: Row(
-                children: [
-                  const IconTile(Icons.print_disabled_outlined, tone: Tone.neutral, size: 52),
-                  const SizedBox(width: Space.md - 2),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          const SectionHeader('Printer'),
+          // Printer thermal Bluetooth 80 mm. Sekarang untuk label barcode; struk menyusul (POS-07).
+          BlocBuilder<PrinterCubit, PrinterState>(
+            builder: (context, printer) => Card(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Text('Belum didukung', style: t.titleMedium),
-                        Text(
-                          'Cetak struk aktif setelah model printer thermal dipilih.',
-                          style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                        IconTile(
+                          printer.device == null ? Icons.print_disabled_outlined : Icons.print_rounded,
+                          tone: printer.device == null ? Tone.neutral : Tone.success,
+                          size: 52,
+                        ),
+                        const SizedBox(width: Space.md - 2),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(printer.device?.name ?? 'Belum dipilih', style: t.titleMedium),
+                              Text(
+                                printer.device == null
+                                    ? 'Printer thermal Bluetooth 80 mm, untuk label barcode.'
+                                    : 'Bluetooth · ${printer.device!.address}',
+                                style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: Space.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: printer.busy ? null : () => showPrinterPicker(context),
+                            child: Text(printer.device == null ? 'Pilih printer' : 'Ganti'),
+                          ),
+                        ),
+                        if (printer.device != null) ...[
+                          const SizedBox(width: Space.sm),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: printer.busy
+                                  ? null
+                                  : () => printOrPick(context, _testPage(), done: 'Halaman uji dikirim'),
+                              child: Text(printer.busy ? 'Mencetak…' : 'Cetak uji'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      'Cetak struk penjualan menyusul setelah nota tersimpan ke server.',
+                      style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

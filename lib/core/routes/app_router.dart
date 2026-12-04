@@ -21,6 +21,7 @@ import '../../presentation/screens/checkout/success_receipt_screen.dart';
 import '../../presentation/screens/settings/settings_screen.dart';
 import '../../presentation/screens/warehouse/barang_detail_screen.dart';
 import '../../presentation/screens/warehouse/barcode_flow.dart';
+import '../../presentation/screens/warehouse/edit_barang_screen.dart';
 import '../../presentation/screens/warehouse/kelola_barang_screen.dart';
 import '../../presentation/screens/warehouse/lengkapi_screen.dart';
 import '../app_mode.dart';
@@ -104,6 +105,11 @@ class AppRouter {
       GoRoute(
         path: '/barang/lengkapi',
         builder: (_, state) => LengkapiScreen(ids: state.extra is List<int> ? state.extra as List<int> : const []),
+      ),
+      // Ubah data barang dan harga per satuan (online).
+      GoRoute(
+        path: '/barang/:id/ubah',
+        builder: (_, state) => EditBarangScreen(productId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1),
       ),
       GoRoute(
         path: '/barang/:id',

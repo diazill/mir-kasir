@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mirkasir/core/app_mode.dart';
 import 'package:mirkasir/core/design/widgets/mir_shell.dart';
+import 'package:mirkasir/core/printing/printer.dart';
 import 'package:mirkasir/core/routes/app_router.dart';
 import 'package:mirkasir/core/design/theme/mir_theme.dart';
 import 'package:mirkasir/data/api/mir_api.dart';
@@ -19,6 +20,8 @@ import 'package:mirkasir/data/warehouse/warehouse_service.dart';
 import 'package:mirkasir/data/mock/cart_controller.dart';
 import 'package:mirkasir/data/mock/mock_data.dart';
 import 'package:mirkasir/main.dart';
+
+import 'support/fake_printer.dart';
 
 /// Layar membaca produk dari CatalogCubit; di tes pakai data contoh, tanpa internet.
 Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
@@ -40,6 +43,7 @@ Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
       BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())..load()),
       BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))),
       BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
+      BlocProvider(create: (_) => PrinterCubit(FakePrinterPort(), MemoryPrinterStore())),
     ],
     child: child,
   ),
@@ -66,6 +70,8 @@ void main() {
         sessionStore: MemorySessionStore(),
         warehouse: DemoWarehouseService(delay: Duration.zero),
         sales: const EmptySalesService(),
+        printerPort: FakePrinterPort(),
+        printerStore: MemoryPrinterStore(),
       ),
     );
     expect(find.text('MirKasir'), findsOneWidget);

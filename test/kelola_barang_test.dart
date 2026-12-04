@@ -10,6 +10,7 @@ import 'package:mirkasir/core/app_mode.dart';
 import 'package:mirkasir/core/design/theme/mir_theme.dart';
 import 'package:mirkasir/core/design/widgets/mir_shell.dart';
 import 'package:mirkasir/core/design/widgets/mir_soft.dart';
+import 'package:mirkasir/core/printing/printer.dart';
 import 'package:mirkasir/core/routes/app_router.dart';
 import 'package:mirkasir/core/utils/ean13.dart';
 import 'package:mirkasir/data/api/mir_api.dart';
@@ -24,6 +25,8 @@ import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
 import 'package:mirkasir/data/warehouse/warehouse_models.dart';
 import 'package:mirkasir/data/warehouse/warehouse_service.dart';
 import 'package:mirkasir/presentation/screens/warehouse/photo_flow.dart';
+
+import 'support/fake_printer.dart';
 
 /// Data demo (dari mock_data): id 1 Bekatul 220 kg (barcode di Kg), id 6 Jagung Giling 0 kg
 /// (Kg + Karung, tanpa barcode), id 7 Pakan Ayam Petelur (barcode Karung 8991004000015).
@@ -54,6 +57,7 @@ Future<GoRouter> _pump(WidgetTester tester, String path, {WarehouseService? serv
         BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())),
         BlocProvider(create: (_) => WarehouseCubit(service ?? DemoWarehouseService(delay: Duration.zero))),
         BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
+        BlocProvider(create: (_) => PrinterCubit(FakePrinterPort(), MemoryPrinterStore())),
       ],
       child: MaterialApp.router(
         theme: MirTheme.light,

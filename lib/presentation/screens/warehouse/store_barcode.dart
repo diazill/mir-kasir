@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/design/widgets/mir_widgets.dart';
+import '../../../core/printing/escpos.dart';
+import '../../../core/printing/printer.dart';
+import '../../../core/printing/printer_ui.dart';
 import '../../../core/utils/ean13.dart';
 import '../../../data/api/mir_api.dart';
 import '../../../data/warehouse/warehouse_cubit.dart';
@@ -19,6 +22,28 @@ class Ean13View extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Barcode pabrik bukan EAN-13 (UPC, Code 128, dll.): tampilkan angkanya saja, tanpa gambar garis.
+    if (!isValidEan13(code)) {
+      return Semantics(
+        label: 'Barcode $code',
+        excludeSemantics: true,
+        child: Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          alignment: Alignment.center,
+          child: Column(
+            children: [
+              Text(
+                code,
+                textAlign: TextAlign.center,
+                style: MirType.numberM.copyWith(letterSpacing: 2, color: Colors.black),
+              ),
+              Text('Garis barcode muncul saat dicetak', style: MirType.caption.copyWith(color: Colors.black54)),
+            ],
+          ),
+        ),
+      );
+    }
     return Semantics(
       label: 'Barcode $code',
       excludeSemantics: true,
@@ -93,7 +118,103 @@ Future<void> createStoreBarcode(BuildContext context, WhProduct p, WhUnit u) asy
   }
 }
 
-/// Pratinjau label: nama barang, kemasan, barcode. Cetak menyusul (printer belum dipilih).
+/// Jumlah label + printer pilihan + tombol cetak (printer thermal Bluetooth 80 mm).
+class _PrintLabelPanel extends StatefulWidget {
+  const _PrintLabelPanel({required this.product, required this.unit});
+  final WhProduct product;
+  final WhUnit unit;
+
+  @override
+  State<_PrintLabelPanel> createState() => _PrintLabelPanelState();
+}
+
+class _PrintLabelPanelState extends State<_PrintLabelPanel> {
+  int _copies = 1;
+
+  Future<void> _print() {
+    final p = widget.product;
+    final u = widget.unit;
+    return printOrPick(
+      context,
+      labelBytes(
+        title: p.title,
+        unitLine: u.isBase ? u.name : '${u.name} - isi ${qtyUnit(u.conversionQty, p.baseUnitName)}',
+        barcode: u.barcode!,
+        copies: _copies,
+      ),
+      done: _copies == 1 ? 'Label dikirim ke printer' : '$_copies label dikirim ke printer',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final printer = context.watch<PrinterCubit>().state;
+    Widget step(IconData icon, String tip, VoidCallback? onTap) => IconButton.filledTonal(
+      tooltip: tip,
+      onPressed: printer.busy ? null : onTap,
+      icon: Icon(icon),
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('Jumlah label', style: MirType.bodyStrong.copyWith(color: cs.onSurface)),
+            ),
+            step(Icons.remove_rounded, 'Kurangi', _copies > 1 ? () => setState(() => _copies--) : null),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '$_copies',
+                textAlign: TextAlign.center,
+                style: MirType.price.copyWith(color: cs.onSurface),
+              ),
+            ),
+            step(Icons.add_rounded, 'Tambah', _copies < 50 ? () => setState(() => _copies++) : null),
+          ],
+        ),
+        const SizedBox(height: MirSpace.s8),
+        Row(
+          children: [
+            Icon(Icons.print_outlined, size: 20, color: cs.onSurfaceVariant),
+            const SizedBox(width: MirSpace.s8),
+            Expanded(
+              child: Text(
+                printer.device == null ? 'Printer belum dipilih' : printer.device!.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+            TextButton(
+              onPressed: printer.busy ? null : () => showPrinterPicker(context),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+              child: Text(printer.device == null ? 'Pilih' : 'Ganti'),
+            ),
+          ],
+        ),
+        const SizedBox(height: MirSpace.s8),
+        MirPrimaryButton(
+          label: _copies == 1 ? 'Cetak label' : 'Cetak $_copies label',
+          icon: Icons.print_rounded,
+          loading: printer.busy,
+          onPressed: _print,
+        ),
+        const SizedBox(height: MirSpace.s8),
+        Text(
+          'Kertas struk biasa bisa digunting lalu ditempel; lebih rapi pakai kertas stiker thermal 80 mm. '
+          'Kasir juga bisa scan langsung dari layar ini.',
+          style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pratinjau label: nama barang, kemasan, barcode, lalu cetak ke printer thermal.
 Future<void> showLabelPreview(BuildContext context, WhProduct p, WhUnit u) {
   return showModalBottomSheet<void>(
     context: context,
@@ -158,12 +279,7 @@ Future<void> showLabelPreview(BuildContext context, WhProduct p, WhUnit u) {
             const SizedBox(height: MirSpace.s16),
             Padding(
               padding: const EdgeInsets.only(right: MirSpace.s8),
-              child: WhInlineMessage(
-                danger: false,
-                text:
-                    'Cetak label menyusul setelah printer dipilih. Sementara: tulis kodenya di karung/rak, '
-                    'atau kasir bisa scan langsung dari layar ini.',
-              ),
+              child: _PrintLabelPanel(product: p, unit: u),
             ),
             const SizedBox(height: MirSpace.s8),
             Padding(

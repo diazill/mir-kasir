@@ -118,16 +118,29 @@ class WhProduct {
   int get missingCount => (hasBarcode ? 0 : 1) + (hasPhoto ? 0 : 1) + (stockEmpty ? 1 : 0);
   bool get complete => missingCount == 0;
 
-  WhProduct copyWith({double? currentStock, List<WhUnit>? units, String? imageUrl, int? imageCount}) => WhProduct(
+  WhProduct copyWith({
+    double? currentStock,
+    List<WhUnit>? units,
+    String? imageUrl,
+    int? imageCount,
+    String? title,
+    int? price,
+    double? minStock,
+    bool? isActive,
+    String? category,
+    String? brand,
+    bool clearCategory = false,
+    bool clearBrand = false,
+  }) => WhProduct(
     id: id,
-    title: title,
+    title: title ?? this.title,
     sku: sku,
-    category: category,
-    brand: brand,
-    price: price,
+    category: clearCategory ? null : (category ?? this.category),
+    brand: clearBrand ? null : (brand ?? this.brand),
+    price: price ?? this.price,
     currentStock: currentStock ?? this.currentStock,
-    minStock: minStock,
-    isActive: isActive,
+    minStock: minStock ?? this.minStock,
+    isActive: isActive ?? this.isActive,
     imageUrl: imageUrl ?? this.imageUrl,
     imageCount: imageCount ?? this.imageCount,
     units: units ?? this.units,

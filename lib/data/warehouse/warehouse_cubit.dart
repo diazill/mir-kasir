@@ -13,7 +13,10 @@ enum WhFilter {
   all('Semua'),
   noBarcode('Tanpa barcode'),
   noPhoto('Tanpa foto'),
-  noStock('Stok kosong');
+  noStock('Stok kosong'),
+
+  /// Barang baru yang masuk nonaktif: harga perkiraan, perlu dicek gudang lalu diaktifkan owner.
+  inactive('Nonaktif');
 
   const WhFilter(this.label);
   final String label;
@@ -24,11 +27,18 @@ enum WhFilter {
     WhFilter.noBarcode => !p.hasBarcode,
     WhFilter.noPhoto => !p.hasPhoto,
     WhFilter.noStock => p.stockEmpty,
+    WhFilter.inactive => !p.isActive,
   };
 }
 
 class WarehouseState extends Equatable {
-  const WarehouseState({this.status = WhStatus.initial, this.products = const [], this.error, this.version = 0});
+  const WarehouseState({
+    this.status = WhStatus.initial,
+    this.products = const [],
+    this.error,
+    this.version = 0,
+    this.loadedAt,
+  });
 
   final WhStatus status;
   final List<WhProduct> products;
@@ -36,6 +46,9 @@ class WarehouseState extends Equatable {
 
   /// Naik setiap ada perubahan lokal (supaya layar ikut membangun ulang).
   final int version;
+
+  /// Waktu daftar terakhir berhasil diambil dari server (null = belum pernah).
+  final DateTime? loadedAt;
 
   bool get hasData => products.isNotEmpty;
   int get completeCount => products.where((p) => p.complete).length;
@@ -47,11 +60,13 @@ class WarehouseState extends Equatable {
     List<WhProduct>? products,
     ApiException? error,
     bool clearError = false,
+    DateTime? loadedAt,
   }) => WarehouseState(
     status: status ?? this.status,
     products: products ?? this.products,
     error: clearError ? null : (error ?? this.error),
     version: version + 1,
+    loadedAt: loadedAt ?? this.loadedAt,
   );
 
   @override
@@ -69,7 +84,7 @@ class WarehouseCubit extends Cubit<WarehouseState> {
     emit(state.copyWith(status: WhStatus.loading, clearError: true));
     try {
       final list = await service.fetchProducts();
-      emit(state.copyWith(status: WhStatus.ready, products: list, clearError: true));
+      emit(state.copyWith(status: WhStatus.ready, products: list, clearError: true, loadedAt: DateTime.now()));
     } on ApiException catch (e) {
       emit(state.copyWith(status: WhStatus.failure, error: e));
     } catch (_) {
@@ -85,6 +100,14 @@ class WarehouseCubit extends Cubit<WarehouseState> {
   /// Muat sekali bila belum ada data (dipanggil saat layar dibuka).
   void ensureLoaded() {
     if (state.status == WhStatus.initial) load();
+  }
+
+  /// Stok berubah terus (penjualan di HP lain, pesanan toko online, koreksi di admin).
+  /// Muat ulang bila data sudah lebih tua dari [maxAge]; data lama tetap tampil selama memuat.
+  void refreshIfStale({Duration maxAge = const Duration(minutes: 1)}) {
+    final at = state.loadedAt;
+    if (state.status == WhStatus.loading) return;
+    if (at == null || DateTime.now().difference(at) >= maxAge) load();
   }
 
   void _replace(WhProduct p) {
@@ -124,6 +147,28 @@ class WarehouseCubit extends Cubit<WarehouseState> {
       p.copyWith(
         imageUrl: img.productImageUrl ?? (img.isPrimary ? img.url : p.imageUrl),
         imageCount: img.imageCount ?? p.imageCount + 1,
+      ),
+    );
+  }
+
+  /// Setelah edit barang tersimpan: data lokal ikut jawaban server (nama, harga dasar,
+  /// stok minimum, status aktif, kategori, merek, stok, barcode per satuan).
+  void applyEdit(ProductEdit e) {
+    final p = state.byId(e.id);
+    if (p == null) return;
+    final barcodes = {for (final u in e.units) u.productUnitId: u.barcode};
+    _replace(
+      p.copyWith(
+        title: e.title,
+        price: e.price,
+        minStock: e.minStock ?? 0,
+        isActive: e.isActive,
+        currentStock: e.currentStock,
+        category: e.category?.name,
+        clearCategory: e.category == null,
+        brand: e.brand?.name,
+        clearBrand: e.brand == null,
+        units: [for (final u in p.units) barcodes.containsKey(u.id) ? u.withBarcode(barcodes[u.id]) : u],
       ),
     );
   }
