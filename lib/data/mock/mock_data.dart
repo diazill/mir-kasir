@@ -2,11 +2,16 @@
 // Harga di sini hanya untuk pratinjau; total final selalu dari server (PRD §2).
 
 class ProductUnit {
-  const ProductUnit(this.name, this.price, {this.kgPerUnit = 1, this.step = 1});
+  const ProductUnit(this.name, this.price, {this.kgPerUnit = 1, this.step = 1, this.id, this.allowDecimal = false});
   final String name; // 'karung' atau 'kg'
-  final int price; // harga jual per satuan (bukan harga beli)
+  final int price; // harga jual per satuan (bukan harga beli), hanya pratinjau
   final double kgPerUnit;
   final double step; // langkah tambah/kurang jumlah
+
+  /// `product_unit_id` di server. Null = belum dari data login (katalog publik/contoh):
+  /// barang ini belum bisa disimpan ke nota server.
+  final int? id;
+  final bool allowDecimal;
 }
 
 class Product {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -6,7 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/bento.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/api/mir_api.dart';
+import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
+import '../../../data/sales/sales.dart';
+import '../../../data/warehouse/warehouse_cubit.dart';
 
 /// Simpan transaksi dengan dialog "menyimpan" yang tidak bisa ditutup,
 /// supaya tombol tidak ditekan dua kali.
@@ -36,15 +40,24 @@ Future<void> saveTransaction(BuildContext context, {required int paid}) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.cloud_off_rounded, size: 32),
+        icon: Icon(e.isNetwork ? Icons.cloud_off_rounded : Icons.error_outline_rounded, size: 32),
         title: const Text('Nota belum tersimpan'),
-        content: Text(e.message),
+        content: Text(
+          e.isNetwork
+              ? '${e.message}\n\nTekan Simpan lagi tanpa mengubah nota. Nota tidak akan tercatat dua kali.'
+              : e.message,
+        ),
         actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti'))],
       ),
     );
     return;
   }
   if (!context.mounted) return;
+  // Nota masuk server: penjualan hari ini dan stok berubah.
+  context.read<SalesCubit>().load();
+  context.read<CatalogCubit>().load();
+  final wh = context.read<WarehouseCubit>();
+  if (wh.state.loadedAt != null) wh.refreshIfStale(maxAge: Duration.zero);
   Navigator.of(context, rootNavigator: true).pop();
   context.go('/receipt');
 }

@@ -67,10 +67,10 @@ Terakhir diperbarui: 15 November 2026
 - [ ] Pencegahan jumlah melebihi stok
 
 ### POS-04 Harga — `[~]`
-- [x] Harga mengikuti satuan (data contoh)
+- [x] Harga mengikuti satuan (pratinjau dari `/sync/catalog`: harga eceran khusus satuan, atau harga dasar × isi)
 - [ ] Harga langganan sesuai pelanggan — ⏸ **ditunda pemilik** (20 Nov 2026). Tipe `langganan` sudah ada di `product_prices`, belum dipakai kasir
 - [ ] Ubah harga hanya dengan izin 🔒 (PRD Q3)
-- [ ] **Kriteria PRD:** total final selalu dari Laravel (struk sekarang memakai hitungan lokal)
+- [x] **Kriteria PRD:** total final selalu dari Laravel — struk memakai `total_amount`, `paid_amount`, harga per baris dari jawaban `POST /pos/transactions` (7 Des 2026)
 
 ### POS-05 Pelanggan — `[~]`
 - [x] Pilih pelanggan atau "Pelanggan umum", cari nama/nomor HP
@@ -82,11 +82,14 @@ Terakhir diperbarui: 15 November 2026
 
 ### POS-06 Pembayaran — `[~]`
 - [x] Tunai dengan hitung kembalian + numpad + nominal cepat
-- [x] Transfer / QRIS manual dengan konfirmasi "dana sudah masuk"
+- [ ] ~~Transfer / QRIS manual~~ — **dihapus** (keputusan pemilik 7 Des 2026): cara bayar hanya **tunai** dan **QRIS yang dibuat aplikasi per nota** (QR dinamis). Transfer tidak dipakai
+- [ ] QRIS dinamis dari aplikasi — ⏸ **nanti** (pemilik). Butuh payment gateway + endpoint backend (buat QR per nota, status lunas via webhook) → perlu prompt dashboard saat dimulai
 - [x] Bayar sebagian (sisa jadi bon; hanya untuk pelanggan terdaftar)
 - [x] Bon/piutang dengan konfirmasi; diblokir untuk pelanggan umum 🔒 (PRD Q4)
 - [x] Tombol simpan tidak bisa ditekan dua kali
-- [ ] `POST /pos/transactions` dengan `Idempotency-Key`; kirim ID produk, satuan, jumlah, pelanggan, pembayaran (tanpa harga)
+- [x] `POST /pos/transactions` dengan `Idempotency-Key` (7 Des 2026): kirim `product_unit_id`, `qty`, cara bayar, `paid_amount` (tunai), catatan; tanpa harga. Kunci sama saat simpan diulang, baru bila isi nota berubah. Pelanggan belum (ditunda)
+- [x] Daftar Jual dari `/sync/catalog` setelah login dengan kode perangkat (satuan + stok asli); tanpa kode perangkat tetap katalog publik dan nota ditolak di HP dengan arahan. Scan barcode (`/barcode`) selalu bisa disimpan
+- [ ] Uji di HP dengan server asli: tunai. Layar pilih cara bayar dihapus; "Lanjut ke pembayaran" langsung ke layar tunai
 - [ ] **Kriteria PRD:** pembayaran dan sisa piutang tercatat di profil pelanggan
 - [ ] Bon/piutang + bayar sebagian + pelunasan — ⏸ **ditunda pemilik** (20 Nov 2026). Backend hanya terima tunai (≥ total), transfer, QRIS
 - [x] Opsi **Bon dan bayar sebagian disembunyikan** di alur jual selama ditunda
@@ -300,3 +303,11 @@ Kategori produk tidak masuk daftar ini: backend dan toko online sudah punya kate
 - [ ] 🔒 API Laravel sudah bisa dipakai, atau perlu server tiruan dulu
 - [ ] 🔒 Bentuk data izin dari `GET /me` (menentukan mode switcher dan menu)
 - [x] Endpoint untuk GDG-05 (daftarkan barcode) — dibuat di mirshop-dashboard 20 Nov 2026
+
+### REL-01 Rilis APK otomatis — `[~]` (7 Des 2026)
+- [x] Versi aplikasi mulai naik: `1.1.0+2` (sebelumnya selalu `1.0.0+1`)
+- [x] `CHANGELOG.md` untuk staf (bahasa sehari-hari), dibaca otomatis saat rilis
+- [x] GitHub Actions `release.yml`: push tag `vX.Y.Z` → cek tag = pubspec = CHANGELOG → analyze + test → APK arm64 + HP lama bertanda tangan kunci rilis → GitHub Release (+ SHA256SUMS). Repo public: build gratis, kunci di Secrets
+- [ ] Pemilik mengisi 4 Secrets kunci rilis + memastikan 2FA akun GitHub aktif (langkah 2)
+- [ ] Dashboard: halaman "Aplikasi Kasir" (daftar versi, catatan, unduh) dari webhook GitHub Release + API cek versi terbaru (langkah 3, prompt dashboard)
+- [ ] Aplikasi: pesan "Versi baru tersedia" — menunggu API dashboard; butuh paket `url_launcher` untuk membuka link unduh (perlu persetujuan)

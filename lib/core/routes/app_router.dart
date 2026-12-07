@@ -14,9 +14,7 @@ import '../../presentation/screens/history/history_screen.dart';
 import '../../presentation/screens/stock/stock_screen.dart';
 import '../../presentation/screens/sell/kasir_scan_screen.dart';
 import '../../presentation/screens/transaction/cart_screen.dart';
-import '../../presentation/screens/checkout/payment_screen.dart';
 import '../../presentation/screens/checkout/cash_payment_screen.dart';
-import '../../presentation/screens/checkout/qris_payment_screen.dart';
 import '../../presentation/screens/checkout/success_receipt_screen.dart';
 import '../../presentation/screens/settings/settings_screen.dart';
 import '../../presentation/screens/warehouse/barang_detail_screen.dart';
@@ -116,9 +114,10 @@ class AppRouter {
         builder: (_, state) => BarangDetailScreen(productId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1),
       ),
       GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
-      GoRoute(path: '/checkout', builder: (_, _) => const PaymentScreen()),
+      // Keputusan pemilik (7 Des 2026): sementara hanya tunai. QRIS menyusul sebagai QR yang dibuat
+      // aplikasi per nota; transfer tidak dipakai. Tombol "Bayar" langsung ke layar tunai.
+      GoRoute(path: '/checkout', redirect: (_, _) => '/checkout/cash'),
       GoRoute(path: '/checkout/cash', builder: (_, _) => const CashPaymentScreen()),
-      GoRoute(path: '/checkout/transfer', builder: (_, _) => const QrisPaymentScreen()),
       GoRoute(path: '/receipt', builder: (_, _) => const SuccessReceiptScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(

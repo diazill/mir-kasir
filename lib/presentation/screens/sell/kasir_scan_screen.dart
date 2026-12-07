@@ -87,7 +87,16 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
       brand: fromCatalog?.brand ?? '',
       category: fromCatalog?.category ?? '',
       barcode: i.barcode,
-      units: [ProductUnit(i.unitName, i.price, kgPerUnit: i.conversionQty, step: 1)],
+      units: [
+        ProductUnit(
+          i.unitName,
+          i.price,
+          kgPerUnit: i.conversionQty,
+          step: 1,
+          id: i.productUnitId,
+          allowDecimal: i.allowDecimal,
+        ),
+      ],
       stockKg: i.stockBaseQty,
       imageUrl: fromCatalog?.imageUrl,
       imageAsset: fromCatalog?.imageAsset,

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/mir_api.dart';
+import '../sales/pos_service.dart';
 import 'mock_data.dart';
 
 // SEMENTARA: state keranjang sederhana untuk tampilan.
@@ -17,6 +18,9 @@ class CartLine {
 }
 
 enum PayMethod { tunai, transfer, qris, bon }
+
+/// Cara bayar yang boleh dipakai sekarang (keputusan pemilik 7 Des 2026: tunai saja; QRIS menyusul).
+const kEnabledPayMethods = {PayMethod.tunai};
 
 extension PayMethodLabel on PayMethod {
   String get label => switch (this) {
@@ -64,14 +68,43 @@ class CartController extends ChangeNotifier {
   /// Di aplikasi asli nota tidak boleh tampak "tersimpan" sebelum server menerimanya.
   static bool localReceipts = const bool.fromEnvironment('MIR_DEMO');
 
-  /// TODO(POS-03): POST /pos/transactions dengan Idempotency-Key.
-  /// Kirim product_unit_id, jumlah, cara bayar, uang diterima. Bukan harga.
+  /// Pengirim nota ke server (diisi di main.dart).
+  PosService? pos;
+
+  /// Kunci anti-dobel untuk nota yang sedang dibayar. Tetap sama saat simpan diulang
+  /// (sinyal putus), diganti begitu isi nota berubah atau nota selesai.
+  String? _saleKey;
+
+  /// Simpan nota ke server (`POST /pos/transactions` + Idempotency-Key).
+  /// Yang dikirim hanya satuan, jumlah, cara bayar, dan uang diterima; harga dan total dari server.
   Future<Receipt> submit({required int paid}) async {
     if (!localReceipts) {
-      throw const ApiException(
-        'BELUM_TERSAMBUNG',
-        'Nota belum bisa disimpan: penyimpanan nota ke server belum tersambung di aplikasi ini.',
+      final service = pos;
+      if (service == null) {
+        throw const ApiException('BELUM_TERSAMBUNG', 'Penyimpanan nota belum tersambung di aplikasi ini.');
+      }
+      if (!kEnabledPayMethods.contains(method)) {
+        throw ApiException('CARA_BAYAR_BELUM_ADA', 'Pembayaran ${method.label} belum bisa dipakai. Pakai tunai.');
+      }
+      final missing = lines.where((l) => l.unit.id == null).map((l) => l.product.name).toList();
+      if (missing.isNotEmpty) {
+        throw ApiException(
+          'BARANG_BELUM_SINKRON',
+          'Data ${missing.join(', ')} belum lengkap di HP ini, jadi nota belum bisa disimpan. '
+              'Hapus barang itu lalu scan barcode-nya, atau keluar dan masuk lagi dengan kode perangkat.',
+        );
+      }
+      final key = _saleKey ??= newIdempotencyKey();
+      final r = await service.createSale(
+        lines: [for (final l in lines) SaleLine(l.unit.id!, l.qty)],
+        method: method,
+        idempotencyKey: key,
+        paidAmount: method == PayMethod.tunai ? paid : null,
+        notes: _notes,
       );
+      lastReceipt = r;
+      clear();
+      return r;
     }
     await Future.delayed(const Duration(milliseconds: 900));
     final r = Receipt(
@@ -86,6 +119,22 @@ class CartController extends ChangeNotifier {
     lastReceipt = r;
     clear();
     return r;
+  }
+
+  /// Catatan per barang digabung jadi catatan nota (server menyimpan satu catatan per nota).
+  String? get _notes {
+    final n = [
+      for (final l in lines)
+        if (l.note.trim().isNotEmpty) '${l.product.name}: ${l.note.trim()}',
+    ];
+    return n.isEmpty ? null : n.join('; ');
+  }
+
+  @override
+  void notifyListeners() {
+    // Isi nota berubah = nota lain: kunci anti-dobel baru.
+    _saleKey = null;
+    super.notifyListeners();
   }
 
   static String _fmtQty(double q) => q % 1 == 0 ? q.toInt().toString() : q.toString().replaceAll('.', ',');

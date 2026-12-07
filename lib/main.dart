@@ -15,6 +15,8 @@ import 'data/catalog/catalog_source.dart';
 import 'data/models/product_model.dart';
 import 'data/models/cart_item_model.dart';
 import 'data/models/transaction_model.dart';
+import 'data/mock/cart_controller.dart';
+import 'data/sales/pos_service.dart';
 import 'data/sales/sales.dart';
 import 'data/warehouse/demo_warehouse_service.dart';
 import 'data/warehouse/warehouse_cubit.dart';
@@ -66,12 +68,18 @@ class MirKasirApp extends StatefulWidget {
 class _MirKasirAppState extends State<MirKasirApp> {
   late final MirApi _api = MirApi();
   late final CatalogSource _catalog =
-      widget.catalog ?? (kMirDemo ? const MockCatalogSource() : PublicCatalogSource(_api));
+      widget.catalog ?? (kMirDemo ? const MockCatalogSource() : KasirCatalogSource(_api));
   late final AuthService _auth = widget.auth ?? (kMirDemo ? const DemoAuthService() : ApiAuthService(_api));
   late final SessionStore _store = widget.sessionStore ?? (kMirDemo ? MemorySessionStore() : SecureSessionStore());
   late final WarehouseService _warehouse =
       widget.warehouse ?? (kMirDemo ? DemoWarehouseService() : ApiWarehouseService(_api));
   late final SalesService _sales = widget.sales ?? (kMirDemo ? const EmptySalesService() : ApiSalesService(_api));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kMirDemo) CartController.instance.pos = ApiPosService(_api);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,13 +106,19 @@ class _MirKasirAppState extends State<MirKasirApp> {
             )..restore(),
           ),
         ],
-        child: MaterialApp.router(
-          title: 'MirKasir',
-          debugShowCheckedModeBanner: false,
-          // Selalu terang: mudah dibaca di toko dan untuk pengguna lanjut usia.
-          theme: MirTheme.light,
-          themeMode: ThemeMode.light,
-          routerConfig: AppRouter.router,
+        child: BlocListener<SessionCubit, SessionState>(
+          // Setelah masuk (atau ganti akun): daftar Jual diambil ulang dengan data login
+          // (satuan, barcode, stok asli dari /sync/catalog).
+          listenWhen: (a, b) => b.status == SessionStatus.signedIn && a.session?.token != b.session?.token,
+          listener: (context, _) => context.read<CatalogCubit>().load(),
+          child: MaterialApp.router(
+            title: 'MirKasir',
+            debugShowCheckedModeBanner: false,
+            // Selalu terang: mudah dibaca di toko dan untuk pengguna lanjut usia.
+            theme: MirTheme.light,
+            themeMode: ThemeMode.light,
+            routerConfig: AppRouter.router,
+          ),
         ),
       ),
     );

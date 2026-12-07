@@ -101,6 +101,21 @@ Tes memakai layanan demo di memori (`DemoWarehouseService`, `DemoAuthService`, `
 
 Format kode: `dart format -l 120 lib test`.
 
+## Rilis
+
+APK dibuat oleh GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)), bukan di komputer pribadi.
+
+1. Naikkan `version` di `pubspec.yaml` (mis. `1.2.0+3`; angka setelah `+` selalu naik).
+2. Tulis catatan untuk staf di `CHANGELOG.md` dengan judul `## 1.2.0 — YYYY-MM-DD`.
+3. Commit, push, lalu push tag yang sama dengan versinya:
+   ```bash
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+4. Workflow menjalankan analisis dan tes, membuat APK (arm64 dan HP lama) yang ditandatangani kunci rilis, lalu membuat GitHub Release berisi APK dan catatan dari `CHANGELOG.md`.
+
+Workflow gagal dengan sengaja bila tag tidak sama dengan `pubspec.yaml`, catatan versinya tidak ada, atau kunci rilis belum diisi di Secrets repo.
+
 ## Status
 
 Sudah berjalan:

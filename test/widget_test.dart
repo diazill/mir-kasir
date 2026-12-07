@@ -96,12 +96,10 @@ void main() {
     await _settle(tester);
     expect(find.textContaining('lihat nota'), findsOneWidget);
 
-    // Keranjang -> pembayaran -> tunai
+    // Keranjang -> langsung bayar tunai (sementara satu-satunya cara bayar)
     await tester.tap(find.textContaining('lihat nota'));
     await _settle(tester);
     await tester.tap(find.text('Lanjut ke pembayaran'));
-    await _settle(tester);
-    await tester.tap(find.text('Lanjut · Tunai'));
     await _settle(tester);
     await tester.tap(find.text('Uang pas'));
     await tester.pump();
@@ -124,7 +122,6 @@ void main() {
     '/cart',
     '/checkout',
     '/checkout/cash',
-    '/checkout/transfer',
     '/receipt',
     '/settings',
     '/stock/receive',
@@ -138,7 +135,6 @@ void main() {
       cart.add(products[0], products[0].mainUnit, 2);
       cart.add(products[6], products[6].units[1], 1.5);
       if (path == '/receipt') await tester.runAsync(() => cart.submit(paid: 2000000));
-      if (path == '/checkout/transfer') cart.setMethod(PayMethod.qris);
 
       final router = AppRouter.create();
       addTearDown(router.dispose);

@@ -1,0 +1,111 @@
+# Rilis APK MIR Kasir.
+#
+# Jalan HANYA saat tag versi di-push oleh pemilik repo, mis.:
+#   git tag v1.1.0 && git push origin v1.1.0
+# Tidak jalan untuk push biasa atau pull request (termasuk dari fork), jadi kunci rilis
+# di Secrets tidak pernah dipakai oleh kode orang lain.
+#
+# Secrets yang dibutuhkan (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   isi file mirkasir-release.jks dalam base64
+#   ANDROID_KEYSTORE_PASSWORD storePassword di key.properties
+#   ANDROID_KEY_ALIAS         keyAlias di key.properties (mirkasir)
+#   ANDROID_KEY_PASSWORD      keyPassword di key.properties
+name: Rilis APK
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write # membuat GitHub Release
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek tag = versi di pubspec.yaml = ada di CHANGELOG.md
+        id: ver
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pub="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')"
+          if [ "$tag" != "$pub" ]; then
+            echo "::error::Tag v$tag tidak sama dengan versi pubspec.yaml ($pub)."; exit 1
+          fi
+          # Ambil bagian "## <versi> — ..." sampai judul versi berikutnya.
+          awk -v v="$tag" '
+            /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::Catatan untuk versi $tag tidak ada di CHANGELOG.md."; exit 1
+          fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.3
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Pasang kunci rilis
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::Secrets kunci rilis belum diisi. APK tidak dibuat dengan kunci uji coba."; exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/mirkasir-release.jks
+          {
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=mirkasir-release.jks"
+          } > android/key.properties
+
+      - name: Build APK (arm64 + HP lama)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+
+      - name: Pastikan APK bertanda tangan kunci toko
+        run: |
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | tee cert.txt
+          grep -q "CN=MIR Kasir" cert.txt || { echo "::error::APK tidak ditandatangani kunci rilis toko."; exit 1; }
+
+      - name: Buat GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          out=build/app/outputs/flutter-apk
+          cp "$out/app-arm64-v8a-release.apk" "mir-kasir-$VERSION-arm64.apk"
+          cp "$out/app-armeabi-v7a-release.apk" "mir-kasir-$VERSION-hp-lama.apk"
+          sha256sum mir-kasir-*.apk > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" \
+            --title "MIR Kasir $VERSION" \
+            --notes-file release-notes.md \
+            "mir-kasir-$VERSION-arm64.apk" \
+            "mir-kasir-$VERSION-hp-lama.apk" \
+            SHA256SUMS.txt
+
+      - name: Hapus kunci dari mesin build
+        if: always()
+        run: rm -f android/app/mirkasir-release.jks android/key.properties
