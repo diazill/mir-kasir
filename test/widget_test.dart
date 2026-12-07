@@ -14,6 +14,7 @@ import 'package:mirkasir/data/auth/session_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_source.dart';
 import 'package:mirkasir/data/sales/sales.dart';
+import 'package:mirkasir/data/update/app_update.dart';
 import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
 import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
 import 'package:mirkasir/data/warehouse/warehouse_service.dart';
@@ -43,6 +44,7 @@ Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
       BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())..load()),
       BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))),
       BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
+      BlocProvider(create: (_) => UpdateCubit(const NoUpdateService(), const ChannelAppPlatform())),
       BlocProvider(create: (_) => PrinterCubit(FakePrinterPort(), MemoryPrinterStore())),
     ],
     child: child,

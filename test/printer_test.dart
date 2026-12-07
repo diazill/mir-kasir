@@ -18,6 +18,7 @@ import 'package:mirkasir/data/auth/session_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_source.dart';
 import 'package:mirkasir/data/sales/sales.dart';
+import 'package:mirkasir/data/update/app_update.dart';
 import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
 import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
 
@@ -69,6 +70,7 @@ Future<GoRouter> _pump(WidgetTester tester, String path, PrinterCubit printer) a
         BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())),
         BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))..load()),
         BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
+        BlocProvider(create: (_) => UpdateCubit(const NoUpdateService(), const ChannelAppPlatform())),
         BlocProvider.value(value: printer),
       ],
       child: MaterialApp.router(theme: MirTheme.light, routerConfig: router),

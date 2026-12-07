@@ -15,6 +15,8 @@ import '../../../core/utils/ean13.dart';
 import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/sales/sales.dart';
+import '../../../data/update/app_update.dart';
+import '../../widgets/app_update_card.dart';
 import '../../../data/warehouse/warehouse_cubit.dart';
 
 /// Akun + printer thermal (POS-01, POS-07).
@@ -207,10 +209,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                const ListTile(
-                  leading: Icon(Icons.info_outline_rounded),
-                  title: Text('Versi aplikasi'),
-                  trailing: Text('1.0.0'),
+                BlocBuilder<UpdateCubit, UpdateState>(
+                  builder: (context, u) => ListTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: const Text('Versi aplikasi'),
+                    subtitle: u.available == null ? null : Text('Versi ${u.available!.version} tersedia'),
+                    trailing: Text(u.current ?? '-'),
+                    onTap: u.available == null ? null : () => showAppUpdateSheet(context, u.available!),
+                  ),
                 ),
                 const Divider(indent: Space.md, endIndent: Space.md),
                 ListTile(

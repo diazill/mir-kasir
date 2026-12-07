@@ -18,6 +18,7 @@ import 'data/models/transaction_model.dart';
 import 'data/mock/cart_controller.dart';
 import 'data/sales/pos_service.dart';
 import 'data/sales/sales.dart';
+import 'data/update/app_update.dart';
 import 'data/warehouse/demo_warehouse_service.dart';
 import 'data/warehouse/warehouse_cubit.dart';
 import 'data/warehouse/warehouse_service.dart';
@@ -98,6 +99,11 @@ class _MirKasirAppState extends State<MirKasirApp> {
           BlocProvider(create: (_) => WarehouseCubit(_warehouse)),
           // Nota hari ini (Beranda kasir, Riwayat).
           BlocProvider(create: (_) => SalesCubit(_sales)),
+          // Cek versi baru (GET /app/kasir/latest dari dashboard), sekali per aplikasi dibuka.
+          BlocProvider(
+            create: (_) =>
+                UpdateCubit(kMirDemo ? const NoUpdateService() : ApiUpdateService(_api), const ChannelAppPlatform()),
+          ),
           // Printer thermal Bluetooth (label barcode; struk menyusul).
           BlocProvider(
             create: (_) => PrinterCubit(

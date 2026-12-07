@@ -308,6 +308,6 @@ Kategori produk tidak masuk daftar ini: backend dan toko online sudah punya kate
 - [x] Versi aplikasi mulai naik: `1.1.0+2` (sebelumnya selalu `1.0.0+1`)
 - [x] `CHANGELOG.md` untuk staf (bahasa sehari-hari), dibaca otomatis saat rilis
 - [x] GitHub Actions `release.yml`: push tag `vX.Y.Z` → cek tag = pubspec = CHANGELOG → analyze + test → APK arm64 + HP lama bertanda tangan kunci rilis → GitHub Release (+ SHA256SUMS). Repo public: build gratis, kunci di Secrets
-- [ ] Pemilik mengisi 4 Secrets kunci rilis + memastikan 2FA akun GitHub aktif (langkah 2)
-- [ ] Dashboard: halaman "Aplikasi Kasir" (daftar versi, catatan, unduh) dari webhook GitHub Release + API cek versi terbaru (langkah 3, prompt dashboard)
-- [ ] Aplikasi: pesan "Versi baru tersedia" — menunggu API dashboard; butuh paket `url_launcher` untuk membuka link unduh (perlu persetujuan)
+- [x] Pemilik mengisi 4 Secrets kunci rilis (langkah 2). Rilis pertama `v1.1.0` terbit lewat Actions (7 Des 2026)
+- [ ] Dashboard: tabel `app_releases`, webhook GitHub Release, halaman "Aplikasi Kasir", `GET /app/kasir/latest` → prompt `docs/08-prompt-dashboard-rilis-aplikasi.md` (menunggu dikerjakan di dashboard)
+- [x] Aplikasi: kartu "Versi X tersedia" di Beranda + catatan + tombol Unduh (arm64 / HP lama); versi terpasang di Pengaturan. Tanpa paket baru: saluran Android `mir/app` di `MainActivity.kt` (versi + buka link). Diam saat API 404

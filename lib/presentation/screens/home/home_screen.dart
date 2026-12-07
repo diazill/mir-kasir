@@ -10,6 +10,7 @@ import '../../../data/auth/session_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/sales/sales.dart';
 import '../../../data/warehouse/warehouse_cubit.dart';
+import '../../widgets/app_update_card.dart';
 
 /// Beranda gaya Soft UI (docs/design/soft-ui.html). Satu layar untuk dua mode:
 /// komponen sama, isi berbeda.
@@ -60,6 +61,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: MirSpace.s12),
+                const AppUpdateCard(),
                 // Pindah mode: isi beranda berganti dengan pudar-silang.
                 AnimatedSize(
                   duration: MirMotion.of(context, MirMotion.sheet),

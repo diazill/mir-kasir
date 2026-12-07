@@ -3,6 +3,11 @@
 Ditulis untuk staf toko: apa yang berubah dan apa yang perlu dilakukan.
 Versi terbaru di paling atas. Format judul versi: `## 1.2.0 — 2026-12-31` (dibaca otomatis saat rilis).
 
+## Belum dirilis
+
+- Pemberitahuan "Versi baru tersedia" di Beranda, dengan catatan perubahan dan tombol Unduh (aktif setelah dashboard diperbarui).
+- Pengaturan menampilkan versi aplikasi yang terpasang.
+
 ## 1.1.0 — 2026-12-07
 
 **Penting, sekali saja:** hapus (uninstall) MIR Kasir versi lama, lalu pasang versi ini. Mulai versi ini
