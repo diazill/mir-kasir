@@ -565,10 +565,14 @@ class MirProductRow extends StatelessWidget {
     this.captionStatus,
     this.qtyLabel,
     this.soldOut = false,
+    this.onQtyTap,
   });
 
   final String name;
   final num price;
+
+  /// Ketuk angka jumlah → ketik jumlah (mis. 37,5 kg).
+  final VoidCallback? onQtyTap;
   final VoidCallback? onTap;
   final VoidCallback? onAdd;
   final VoidCallback? onMinus;
@@ -634,7 +638,14 @@ class MirProductRow extends StatelessWidget {
             ),
             child: qtyLabel == null
                 ? _AddBox(key: const ValueKey('add'), soldOut: soldOut, name: name, onTap: onAdd)
-                : _QtyBox(key: const ValueKey('qty'), label: qtyLabel!, name: name, onAdd: onAdd, onMinus: onMinus),
+                : _QtyBox(
+                    key: const ValueKey('qty'),
+                    label: qtyLabel!,
+                    name: name,
+                    onAdd: onAdd,
+                    onMinus: onMinus,
+                    onTap: onQtyTap,
+                  ),
           ),
         ],
       ),
@@ -671,11 +682,19 @@ class _AddBox extends StatelessWidget {
 }
 
 class _QtyBox extends StatelessWidget {
-  const _QtyBox({super.key, required this.label, required this.name, required this.onAdd, required this.onMinus});
+  const _QtyBox({
+    super.key,
+    required this.label,
+    required this.name,
+    required this.onAdd,
+    required this.onMinus,
+    this.onTap,
+  });
   final String label;
   final String name;
   final VoidCallback? onAdd;
   final VoidCallback? onMinus;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -702,14 +721,29 @@ class _QtyBox extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           btn(Icons.remove_rounded, 'Kurangi $name', onMinus),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 30),
-            child: MirPop(
-              id: label,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: MirType.bodyStrong.copyWith(color: cs.onPrimary, fontWeight: FontWeight.w800),
+          MirPressable(
+            onTap: onTap,
+            semanticLabel: 'Jumlah $name $label, ketuk untuk mengetik',
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: MirPop(
+                    id: label,
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: MirType.bodyStrong.copyWith(
+                        color: cs.onPrimary,
+                        fontWeight: FontWeight.w800,
+                        decoration: onTap == null ? null : TextDecoration.underline,
+                        decorationColor: cs.onPrimary.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

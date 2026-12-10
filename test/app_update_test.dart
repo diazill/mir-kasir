@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,9 +9,28 @@ import 'package:mirkasir/data/update/app_update.dart';
 import 'package:mirkasir/presentation/widgets/app_update_card.dart';
 
 class _Platform implements AppPlatform {
-  _Platform(this.v);
+  _Platform(this.v, {this.dir, this.arm64 = true, this.allowed = true});
   final String? v;
+  final String? dir;
+  final bool arm64;
+  bool allowed;
   final opened = <String>[];
+  final installed = <String>[];
+  int settingsOpened = 0;
+
+  @override
+  Future<String?> updateDir() async => dir;
+  @override
+  Future<bool> isArm64() async => arm64;
+  @override
+  Future<bool> canInstall() async => allowed;
+  @override
+  Future<void> openInstallSettings() async => settingsOpened++;
+  @override
+  Future<bool> installApk(String path) async {
+    installed.add(path);
+    return true;
+  }
 
   @override
   Future<String?> version() async => v;
@@ -17,6 +39,23 @@ class _Platform implements AppPlatform {
   Future<bool> openUrl(String url) async {
     opened.add(url);
     return true;
+  }
+}
+
+/// Unduhan palsu: menulis [bytes] byte ke file dan melaporkan progres.
+class _Downloader implements ApkDownloader {
+  _Downloader(this.bytes);
+  int bytes;
+  final urls = <String>[];
+  final progress = <double>[];
+
+  @override
+  Future<void> download(String url, String path, {void Function(double)? onProgress, CancelToken? cancel}) async {
+    urls.add(url);
+    onProgress?.call(0.5);
+    progress.add(0.5);
+    await File(path).writeAsBytes(List.filled(bytes, 7));
+    onProgress?.call(1);
   }
 }
 
@@ -97,9 +136,87 @@ void main() {
     expect(find.textContaining('• Bayar tunai lebih cepat'), findsOneWidget);
     expect(find.textContaining('Terpasang: 1.1.0'), findsOneWidget);
 
-    await tester.tap(find.text('Unduh (29,2 MB)'));
+    expect(find.text('Perbarui sekarang (29,2 MB)'), findsOneWidget);
+    // Cadangan: unduh lewat browser.
+    await tester.ensureVisible(find.text('Unduh lewat browser (29,2 MB)'));
+    await tester.tap(find.text('Unduh lewat browser (29,2 MB)'));
     await tester.pump();
     expect(platform.opened.single, endsWith('mir-kasir-1.2.0-arm64.apk'));
+  });
+
+  group('perbarui dari dalam aplikasi', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('mir_update'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Map<String, Object> small() => {
+      ..._json,
+      'downloads': {
+        'arm64': {'url': 'https://x.test/arm64.apk', 'size': 100},
+        'legacy': {'url': 'https://x.test/lama.apk', 'size': 80},
+      },
+    };
+
+    test('unduh APK arm64 (progres) → layar pasang Android', () async {
+      final p = _Platform('1.1.0', dir: dir.path);
+      final d = _Downloader(100);
+      final c = UpdateCubit(_Service(AppRelease.fromJson(small())), p, downloader: d);
+      await c.check();
+      final steps = <InstallStep>[];
+      final sub = c.stream.listen((s) => steps.add(s.step));
+      await c.install();
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+      expect(d.urls.single, 'https://x.test/arm64.apk');
+      expect(steps, containsAllInOrder([InstallStep.downloading, InstallStep.ready]));
+      expect(p.installed.single, endsWith('mir-kasir-1.2.0.apk'));
+      expect(File(p.installed.single).lengthSync(), 100);
+    });
+
+    test('HP lama (bukan arm64) → APK versi HP lama', () async {
+      final p = _Platform('1.1.0', dir: dir.path, arm64: false);
+      final d = _Downloader(80);
+      final c = UpdateCubit(_Service(AppRelease.fromJson(small())), p, downloader: d);
+      await c.check();
+      await c.install();
+      expect(d.urls.single, 'https://x.test/lama.apk');
+      expect(c.state.step, InstallStep.ready);
+    });
+
+    test('belum diizinkan memasang → minta izin; setelah diizinkan tidak mengunduh ulang', () async {
+      final p = _Platform('1.1.0', dir: dir.path, allowed: false);
+      final d = _Downloader(100);
+      final c = UpdateCubit(_Service(AppRelease.fromJson(small())), p, downloader: d);
+      await c.check();
+      await c.install();
+      expect(c.state.step, InstallStep.needsPermission);
+      expect(p.installed, isEmpty);
+
+      p.allowed = true;
+      await c.install();
+      expect(c.state.step, InstallStep.ready);
+      expect(d.urls, hasLength(1));
+      expect(p.installed, hasLength(1));
+    });
+
+    test('ukuran file tidak cocok (unduhan terpotong) → gagal, tidak dipasang', () async {
+      final p = _Platform('1.1.0', dir: dir.path);
+      final c = UpdateCubit(_Service(AppRelease.fromJson(small())), p, downloader: _Downloader(42));
+      await c.check();
+      await c.install();
+      expect(c.state.step, InstallStep.failed);
+      expect(c.state.error, contains('rusak'));
+      expect(p.installed, isEmpty);
+    });
+
+    test('bukan Android (tanpa folder unduhan) → pesan, tanpa unduhan', () async {
+      final d = _Downloader(100);
+      final c = UpdateCubit(_Service(AppRelease.fromJson(small())), _Platform('1.1.0'), downloader: d);
+      await c.check();
+      await c.install();
+      expect(c.state.step, InstallStep.failed);
+      expect(d.urls, isEmpty);
+    });
   });
 
   testWidgets('sudah versi terbaru → tidak ada kartu', (tester) async {

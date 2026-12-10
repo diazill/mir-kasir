@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/mock/cart_controller.dart';
 import '../../data/mock/mock_data.dart';
+import '../design/widgets/mir_data.dart' show MirQtyField;
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
@@ -309,6 +310,9 @@ class _AddToCartSheetState extends State<_AddToCartSheet> {
   late ProductUnit unit = widget.product.mainUnit;
   double amount = 1;
 
+  /// Pesan stok tidak cukup; lembar tetap terbuka supaya jumlah bisa dibetulkan.
+  String? _problem;
+
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
@@ -351,26 +355,44 @@ class _AddToCartSheetState extends State<_AddToCartSheet> {
               onSelectionChanged: (s) => setState(() {
                 unit = s.first;
                 amount = 1;
+                _problem = null;
               }),
             ),
           ],
           const SizedBox(height: Space.lg),
           Center(
-            child: QtyStepper(
+            // Ketuk angkanya untuk mengetik jumlah (mis. 37,5 kg).
+            child: MirQtyField(
               value: amount,
               unit: unit.name,
               step: unit.step,
-              min: unit.step,
-              large: true,
-              onChanged: (v) => setState(() => amount = v),
+              min: unit.step < 1 ? unit.step : 1,
+              allowDecimal: unit.decimal,
+              onChanged: (v) => setState(() {
+                amount = v;
+                _problem = null;
+              }),
             ),
           ),
+          if (_problem != null) ...[
+            const SizedBox(height: Space.sm),
+            Text(
+              _problem!,
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: cs.error, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: Space.lg),
           FilledButton.icon(
             onPressed: p.level == StockLevel.empty
                 ? null
                 : () {
-                    CartController.instance.add(p, unit, amount);
+                    final problem = CartController.instance.add(p, unit, amount);
+                    if (problem != null) {
+                      HapticFeedback.heavyImpact();
+                      setState(() => _problem = problem);
+                      return;
+                    }
                     HapticFeedback.mediumImpact();
                     Navigator.pop(context);
                   },

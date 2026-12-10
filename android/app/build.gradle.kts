@@ -63,3 +63,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider: menyerahkan APK pembaruan ke layar pasang Android.
+    implementation("androidx.core:core:1.13.1")
+}

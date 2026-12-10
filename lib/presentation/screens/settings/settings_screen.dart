@@ -65,7 +65,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.logout_rounded, size: 32),
         title: const Text('Keluar dari akun?'),
-        content: const Text('Keranjang yang belum disimpan akan hilang.'),
+        content: Text(
+          CartController.instance.held.isEmpty
+              ? 'Nota yang belum disimpan akan hilang.'
+              : 'Nota yang belum disimpan dan ${CartController.instance.held.length} nota ditahan akan hilang.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(
@@ -81,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true && mounted) {
-      CartController.instance.clear();
+      CartController.instance.clearAll();
       // Penjualan staf sebelumnya tidak boleh terlihat oleh akun berikutnya.
       context.read<SalesCubit>().reset();
       await context.read<SessionCubit>().logout();

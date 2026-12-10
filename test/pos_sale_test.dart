@@ -131,7 +131,10 @@ void main() {
     expect(r.total, 52000);
     expect(r.paid, 60000);
     expect(r.change, 8000);
-    expect(r.lines, [('Bekatul Super', '2 Kg', 12000), ('Jagung Giling', '1 Karung', 40000)]);
+    expect(
+      [for (final l in r.lines) (l.name, l.qty, l.subtotal, l.price)],
+      [('Bekatul Super', '2 Kg', 12000, 6000), ('Jagung Giling', '1 Karung', 40000, 40000)],
+    );
     expect(cart.isEmpty, isTrue);
     expect(cart.lastReceipt, same(r));
   });

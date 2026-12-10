@@ -86,4 +86,29 @@ void main() {
     expect(CartController.instance.isEmpty, isTrue);
     expect(find.text('Belum ada barang'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('lembar daftar: geser turun → kamera lebih luas, geser naik → daftar penuh, ketuk kepala → sedang', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _scan(tester, '8991001000011');
+    double top() => tester.getTopLeft(find.text('Barang di-scan')).dy;
+    final mid = top();
+
+    await tester.drag(find.text('Barang di-scan'), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    final low = top();
+    expect(low, greaterThan(mid + 200));
+    // Tombol Lihat nota tetap terlihat saat lembar kecil.
+    expect(find.textContaining('Lihat nota'), findsOneWidget);
+
+    await tester.drag(find.text('Barang di-scan'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(top(), lessThan(mid - 150));
+
+    await tester.tap(find.text('Barang di-scan'));
+    await tester.pumpAndSettle();
+    expect((top() - mid).abs(), lessThan(2));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

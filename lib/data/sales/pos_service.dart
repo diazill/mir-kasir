@@ -65,21 +65,27 @@ String _qty(double q) => q % 1 == 0 ? q.toInt().toString() : q.toString().replac
 Receipt receiptFromJson(Map<String, dynamic> j) {
   final method = PayMethod.values.where((m) => m.name == j['payment_method']).firstOrNull ?? PayMethod.tunai;
   final total = _num(j['total_amount']).round();
+  final c = j['customer'];
+  final customerName = c is Map ? c['name'] as String? : null;
+  final customerId = c is Map ? c['id'] : null;
   return Receipt(
     number: (j['invoice_no'] as String?) ?? '-',
     time: DateTime.tryParse((j['occurred_at'] as String?) ?? '')?.toLocal() ?? DateTime.now(),
-    customer: walkIn,
+    customer: customerName == null || customerName.isEmpty ? walkIn : Customer('c$customerId', customerName),
     method: method,
     lines: [
       for (final i in (j['items'] as List? ?? const []))
         if (i is Map)
-          (
+          ReceiptLine(
             (i['title'] as String?) ?? 'Barang',
             '${_qty(_num(i['qty']))} ${(i['unit_name'] as String?) ?? ''}'.trim(),
             _num(i['subtotal']).round(),
+            price: i['price'] == null ? null : _num(i['price']).round(),
           ),
     ],
     total: total,
     paid: j['paid_amount'] == null ? total : _num(j['paid_amount']).round(),
+    cashier: j['cashier_name'] as String?,
+    cancelled: j['status'] == 'cancelled',
   );
 }

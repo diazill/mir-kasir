@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/design/widgets/mir_widgets.dart';
 import '../../../core/utils/format.dart';
@@ -131,6 +132,7 @@ class _SaleTile extends StatelessWidget {
     final r = row;
     final muted = r.cancelled;
     return MirSoftCard(
+      onTap: () => context.push('/nota/${r.id}'),
       padding: const EdgeInsets.all(MirSpace.s12),
       child: Row(
         children: [

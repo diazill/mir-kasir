@@ -6,20 +6,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../data/mock/cart_controller.dart';
+import 'receipt_view.dart';
 
 /// Transaksi tersimpan + struk (POS-07).
 class SuccessReceiptScreen extends StatelessWidget {
   const SuccessReceiptScreen({super.key});
 
-  void _print(BuildContext context) {
-    // TODO(POS-07): cetak ESC/POS ke printer Bluetooth.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Printer belum terhubung. Transaksi tetap tersimpan.'),
-        action: SnackBarAction(label: 'Atur printer', onPressed: () => context.push('/settings')),
-      ),
-    );
-  }
+  void _print(BuildContext context, Receipt r) => printReceipt(context, r);
 
   void _whatsapp(BuildContext context) {
     // TODO(POS-07): bagikan struk lewat WhatsApp.
@@ -88,7 +81,7 @@ class SuccessReceiptScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: Space.md),
               ],
-              _ReceiptCard(r: r),
+              ReceiptCard(r: r),
             ],
           ),
         ),
@@ -101,7 +94,7 @@ class SuccessReceiptScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => _print(context),
+                      onPressed: () => _print(context, r),
                       icon: const Icon(Icons.print_rounded),
                       label: const Text('Cetak'),
                     ),
@@ -124,65 +117,6 @@ class SuccessReceiptScreen extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ReceiptCard extends StatelessWidget {
-  const _ReceiptCard({required this.r});
-  final Receipt r;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    final num = t.bodyLarge?.copyWith(fontFeatures: kTabularFigures);
-
-    Widget row(String a, String b, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(child: Text(a, style: style ?? t.bodyLarge)),
-          Text(b, style: style ?? num),
-        ],
-      ),
-    );
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.lg - 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Mir Pakan Ternak', style: t.titleMedium, textAlign: TextAlign.center),
-            Text(
-              r.customer.name,
-              style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Space.md - 4),
-            const Divider(),
-            const SizedBox(height: Space.sm),
-            for (final (name, q, sub) in r.lines) ...[
-              Text(name, style: t.titleSmall),
-              row(q, rupiah(sub)),
-              const SizedBox(height: Space.xs),
-            ],
-            const SizedBox(height: Space.xs),
-            const Divider(),
-            const SizedBox(height: Space.sm),
-            row('Total', rupiah(r.total), style: t.titleLarge?.copyWith(fontFeatures: kTabularFigures)),
-            row('Bayar (${r.method.label})', rupiah(r.paid)),
-            if (r.change > 0) row('Kembalian', rupiah(r.change)),
-            if (r.unpaid > 0)
-              row(
-                'Sisa (bon)',
-                rupiah(r.unpaid),
-                style: t.bodyLarge?.copyWith(color: Tone.warning.fg, fontWeight: FontWeight.w700),
-              ),
-          ],
         ),
       ),
     );

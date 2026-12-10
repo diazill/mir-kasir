@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/widgets/mir_widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/mock/cart_controller.dart';
+import '../../widgets/held_notes.dart';
 
 /// Nota berjalan (POS-03). Total di sini perkiraan; angka final dari server.
 ///
@@ -57,7 +58,12 @@ class CartScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Nota', style: MirType.title.copyWith(color: cs.onSurface)),
+                              Text(
+                                cart.activeLabel == null ? 'Nota' : 'Nota ${cart.activeLabel}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MirType.title.copyWith(color: cs.onSurface),
+                              ),
                               Text(
                                 cart.isEmpty ? 'Belum ada barang' : '${cart.itemCount} barang',
                                 style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
@@ -66,14 +72,23 @@ class CartScreen extends StatelessWidget {
                           ),
                         ),
                         if (!cart.isEmpty)
+                          // Pelanggan masih memilih: tahan nota, layani pelanggan berikutnya.
                           TextButton.icon(
+                            onPressed: () async {
+                              if (await holdCurrentNote(context) && context.mounted) _back(context);
+                            },
+                            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                            icon: const Icon(Icons.pause_rounded),
+                            label: const Text('Tahan'),
+                          ),
+                        if (!cart.isEmpty)
+                          // Ikon saja (ada konfirmasi): ruang kepala dipakai juga oleh "Tahan".
+                          IconButton(
+                            tooltip: 'Kosongkan nota',
                             onPressed: () => _confirmClear(context),
-                            style: TextButton.styleFrom(
-                              foregroundColor: MirPalette.dangerText,
-                              minimumSize: const Size(48, 48),
-                            ),
+                            color: MirPalette.dangerText,
+                            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
                             icon: const Icon(Icons.delete_sweep_outlined),
-                            label: const Text('Kosongkan'),
                           ),
                       ],
                     ),
@@ -116,6 +131,17 @@ class CartScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: MirSpace.s8),
+                            if (cart.held.isNotEmpty)
+                              MirCentered(
+                                maxWidth: 720,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: MirSpace.s8),
+                                  child: Text(
+                                    '${cart.held.length} nota lain sedang ditahan. Lanjutkan dari layar Jual.',
+                                    style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                                  ),
+                                ),
+                              ),
                             MirCentered(maxWidth: 720, child: _EstimateNote()),
                           ],
                         ),
@@ -287,7 +313,11 @@ class _LineCard extends StatelessWidget {
               runSpacing: MirSpace.s8,
               children: [
                 for (final u in p.units)
-                  ChoiceChip(label: Text(u.name), selected: line.unit == u, onSelected: (_) => cart.setUnit(line, u)),
+                  ChoiceChip(
+                    label: Text(u.name),
+                    selected: line.unit == u,
+                    onSelected: (_) => showCartProblem(context, cart.setUnit(line, u)),
+                  ),
               ],
             ),
           ],
@@ -300,11 +330,11 @@ class _LineCard extends StatelessWidget {
                   value: line.qty,
                   unit: line.unit.name,
                   step: line.unit.step,
-                  min: line.unit.step,
-                  allowDecimal: line.unit.step < 1,
+                  min: line.unit.step < 1 ? line.unit.step : 1,
+                  allowDecimal: line.unit.decimal,
                   onChanged: (v) {
                     HapticFeedback.selectionClick();
-                    cart.setQty(line, v);
+                    showCartProblem(context, cart.setQty(line, v));
                   },
                 ),
                 const SizedBox(width: MirSpace.s8),
@@ -323,6 +353,27 @@ class _LineCard extends StatelessWidget {
               ],
             ),
           ),
+          if (cart.overStock(line)) ...[
+            const SizedBox(height: MirSpace.s8),
+            Padding(
+              padding: const EdgeInsets.only(right: MirSpace.s8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.warning_amber_rounded, color: MirPalette.dangerText, size: 20),
+                  const SizedBox(width: MirSpace.s8),
+                  Expanded(
+                    child: Text(
+                      p.stockKg <= 0
+                          ? 'Stok habis. Hapus barang ini atau kurangi jumlahnya.'
+                          : 'Stok tinggal ${p.stockLabel}. Kurangi jumlahnya.',
+                      style: MirType.caption.copyWith(color: MirPalette.dangerText, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: MirSpace.s4),
           TextButton.icon(
             onPressed: () => _editNote(context),

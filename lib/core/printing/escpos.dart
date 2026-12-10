@@ -38,6 +38,21 @@ class EscPos {
     return this;
   }
 
+  /// Dua kolom dalam satu baris: [left] rata kiri, [right] rata kanan.
+  /// Teks kiri yang terlalu panjang turun ke baris sendiri, angka kanan tetap utuh.
+  EscPos cols(String left, String right) {
+    final l = asciiOnly(left), r = asciiOnly(right);
+    final room = charsPerLine - r.length - 1;
+    if (l.length <= room) return line('$l${' ' * (charsPerLine - l.length - r.length)}$r');
+    for (final part in wrap(l, charsPerLine)) {
+      line(part);
+    }
+    return line(r.padLeft(charsPerLine));
+  }
+
+  /// Garis pemisah selebar kertas.
+  EscPos rule([String ch = '-']) => line(ch * charsPerLine);
+
   /// ESC d n : maju n baris.
   EscPos feed([int lines = 1]) => _add([0x1B, 0x64, lines.clamp(0, 255)]);
 
@@ -106,6 +121,8 @@ class EscPos {
     'á': 'a',
     'ó': 'o',
     'ñ': 'n',
+    ' ': ' ', // spasi tak terputus (format rupiah)
+    ' ': ' ',
   };
 
   static String asciiOnly(String s) {

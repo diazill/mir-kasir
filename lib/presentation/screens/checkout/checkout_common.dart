@@ -36,20 +36,36 @@ Future<void> saveTransaction(BuildContext context, {required int paid}) async {
   } on ApiException catch (e) {
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
+    // Stok kurang menurut server: tandai barangnya di nota dan ambil stok terbaru.
+    final stock = CartController.instance.applyServerStock(e);
+    if (e.code == 'STOK_TIDAK_CUKUP') context.read<CatalogCubit>().load();
     // Gagal = nota tetap di layar, tidak ada struk palsu.
-    await showDialog<void>(
+    final fix = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: Icon(e.isNetwork ? Icons.cloud_off_rounded : Icons.error_outline_rounded, size: 32),
-        title: const Text('Nota belum tersimpan'),
+        icon: Icon(
+          e.isNetwork
+              ? Icons.cloud_off_rounded
+              : stock
+              ? Icons.inventory_2_outlined
+              : Icons.error_outline_rounded,
+          size: 32,
+        ),
+        title: Text(stock ? 'Stok tidak cukup' : 'Nota belum tersimpan'),
         content: Text(
           e.isNetwork
               ? '${e.message}\n\nTekan Simpan lagi tanpa mengubah nota. Nota tidak akan tercatat dua kali.'
+              : stock
+              ? '${e.message}\n\nBarang yang stoknya kurang ditandai merah di nota.'
               : e.message,
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti'))],
+        actions: [
+          if (stock) TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, stock), child: Text(stock ? 'Ubah jumlah' : 'Mengerti')),
+        ],
       ),
     );
+    if (fix == true && context.mounted) context.go('/cart');
     return;
   }
   if (!context.mounted) return;

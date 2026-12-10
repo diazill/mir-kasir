@@ -12,6 +12,27 @@ class ProductUnit {
   /// barang ini belum bisa disimpan ke nota server.
   final int? id;
   final bool allowDecimal;
+
+  /// Jumlah boleh pecahan (37,5 kg).
+  bool get decimal => allowDecimal || step < 1;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'price': price,
+    'kg': kgPerUnit,
+    'step': step,
+    'id': id,
+    'dec': allowDecimal,
+  };
+
+  static ProductUnit fromJson(Map<String, dynamic> j) => ProductUnit(
+    j['name'] as String? ?? 'Satuan',
+    (j['price'] as num?)?.round() ?? 0,
+    kgPerUnit: (j['kg'] as num?)?.toDouble() ?? 1,
+    step: (j['step'] as num?)?.toDouble() ?? 1,
+    id: (j['id'] as num?)?.toInt(),
+    allowDecimal: j['dec'] == true,
+  );
 }
 
 class Product {
@@ -59,6 +80,55 @@ class Product {
   final double minStockKg;
 
   ProductUnit get mainUnit => units.first;
+
+  /// Nama satuan dasar stok (satuan dengan isi 1, mis. kg atau pcs).
+  String get baseUnitName =>
+      units.where((u) => u.kgPerUnit == 1).firstOrNull?.name ??
+      (units.first.name == 'karung' ? 'kg' : units.first.name);
+
+  Product copyWith({double? stockKg, bool? stockKnown}) => Product(
+    id: id,
+    name: name,
+    brand: brand,
+    category: category,
+    barcode: barcode,
+    units: units,
+    stockKg: stockKg ?? this.stockKg,
+    minStockKg: minStockKg,
+    imageUrl: imageUrl,
+    imageAsset: imageAsset,
+    stockKnown: stockKnown ?? this.stockKnown,
+  );
+
+  /// Salinan untuk nota yang disimpan di HP (nota berjalan dan nota ditahan).
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'brand': brand,
+    'category': category,
+    'barcode': barcode,
+    'units': [for (final u in units) u.toJson()],
+    'stock': stockKg,
+    'min': minStockKg,
+    'img': imageUrl,
+    'known': stockKnown,
+  };
+
+  static Product fromJson(Map<String, dynamic> j) => Product(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? 'Barang',
+    brand: j['brand'] as String? ?? '',
+    category: j['category'] as String? ?? 'Lainnya',
+    barcode: j['barcode'] as String?,
+    units: [
+      for (final u in (j['units'] as List? ?? const []))
+        if (u is Map<String, dynamic>) ProductUnit.fromJson(u),
+    ],
+    stockKg: (j['stock'] as num?)?.toDouble() ?? 0,
+    minStockKg: (j['min'] as num?)?.toDouble() ?? 0,
+    imageUrl: j['img'] as String?,
+    stockKnown: j['known'] != false,
+  );
 
   StockLevel get level {
     if (!stockKnown) return StockLevel.ok;

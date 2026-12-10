@@ -11,6 +11,7 @@ import '../../presentation/screens/home/home_screen.dart';
 import '../../presentation/screens/sell/sell_screen.dart';
 import '../../presentation/screens/orders/orders_screen.dart';
 import '../../presentation/screens/history/history_screen.dart';
+import '../../presentation/screens/history/sale_detail_screen.dart';
 import '../../presentation/screens/stock/stock_screen.dart';
 import '../../presentation/screens/sell/kasir_scan_screen.dart';
 import '../../presentation/screens/transaction/cart_screen.dart';
@@ -119,6 +120,11 @@ class AppRouter {
       GoRoute(path: '/checkout', redirect: (_, _) => '/checkout/cash'),
       GoRoute(path: '/checkout/cash', builder: (_, _) => const CashPaymentScreen()),
       GoRoute(path: '/receipt', builder: (_, _) => const SuccessReceiptScreen()),
+      // Detail nota dari Riwayat + cetak ulang (tidak membuat transaksi baru).
+      GoRoute(
+        path: '/nota/:id',
+        builder: (_, state) => SaleDetailScreen(saleId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1),
+      ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: '/stock/receive',

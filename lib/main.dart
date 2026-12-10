@@ -18,6 +18,7 @@ import 'data/models/transaction_model.dart';
 import 'data/mock/cart_controller.dart';
 import 'data/sales/pos_service.dart';
 import 'data/sales/sales.dart';
+import 'data/sales/store_info.dart';
 import 'data/update/app_update.dart';
 import 'data/warehouse/demo_warehouse_service.dart';
 import 'data/warehouse/warehouse_cubit.dart';
@@ -32,8 +33,11 @@ void main() async {
   Hive.registerAdapter(CartItemModelAdapter());
   Hive.registerAdapter(TransactionModelAdapter());
 
+  // Nota berjalan dan nota ditahan disimpan di HP: tidak hilang saat aplikasi ditutup.
+  if (!kMirDemo) await CartController.instance.attachStore(HiveCartStore());
+
   // Sentry dinonaktifkan sementara (lihat docs/checklist-prd-03.md).
-  runApp(const MirKasirApp());
+  runApp(MirKasirApp(storeCache: kMirDemo ? null : HiveCartStore(key: 'toko')));
 }
 
 /// `--dart-define=MIR_DEMO=true`: pakai data contoh dan login palsu, tanpa internet.
@@ -52,6 +56,8 @@ class MirKasirApp extends StatefulWidget {
     this.sales,
     this.printerPort,
     this.printerStore,
+    this.storeInfo,
+    this.storeCache,
   });
 
   final CatalogSource? catalog;
@@ -61,6 +67,10 @@ class MirKasirApp extends StatefulWidget {
   final SalesService? sales;
   final PrinterPort? printerPort;
   final PrinterStore? printerStore;
+
+  /// Kepala struk (`GET /store`) dan salinannya di HP.
+  final StoreInfoService? storeInfo;
+  final CartStore? storeCache;
 
   @override
   State<MirKasirApp> createState() => _MirKasirAppState();
@@ -75,6 +85,8 @@ class _MirKasirAppState extends State<MirKasirApp> {
   late final WarehouseService _warehouse =
       widget.warehouse ?? (kMirDemo ? DemoWarehouseService() : ApiWarehouseService(_api));
   late final SalesService _sales = widget.sales ?? (kMirDemo ? const EmptySalesService() : ApiSalesService(_api));
+  late final StoreInfoService _storeInfo =
+      widget.storeInfo ?? (kMirDemo ? const DefaultStoreInfoService() : ApiStoreInfoService(_api));
 
   @override
   void initState() {
@@ -104,7 +116,9 @@ class _MirKasirAppState extends State<MirKasirApp> {
             create: (_) =>
                 UpdateCubit(kMirDemo ? const NoUpdateService() : ApiUpdateService(_api), const ChannelAppPlatform()),
           ),
-          // Printer thermal Bluetooth (label barcode; struk menyusul).
+          // Kepala struk: salinan di HP dulu, diperbarui dari server setelah masuk.
+          BlocProvider(create: (_) => StoreInfoCubit(_storeInfo, cache: widget.storeCache)..restore()),
+          // Printer thermal Bluetooth (label barcode dan struk).
           BlocProvider(
             create: (_) => PrinterCubit(
               widget.printerPort ?? const BluetoothPrinterPort(),
@@ -116,14 +130,22 @@ class _MirKasirAppState extends State<MirKasirApp> {
           // Setelah masuk (atau ganti akun): daftar Jual diambil ulang dengan data login
           // (satuan, barcode, stok asli dari /sync/catalog).
           listenWhen: (a, b) => b.status == SessionStatus.signedIn && a.session?.token != b.session?.token,
-          listener: (context, _) => context.read<CatalogCubit>().load(),
-          child: MaterialApp.router(
-            title: 'MirKasir',
-            debugShowCheckedModeBanner: false,
-            // Selalu terang: mudah dibaca di toko dan untuk pengguna lanjut usia.
-            theme: MirTheme.light,
-            themeMode: ThemeMode.light,
-            routerConfig: AppRouter.router,
+          listener: (context, _) {
+            context.read<CatalogCubit>().load();
+            context.read<StoreInfoCubit>().load();
+          },
+          child: BlocListener<CatalogCubit, CatalogState>(
+            // Stok dan harga pratinjau di nota (juga nota ditahan) mengikuti data terbaru.
+            listenWhen: (a, b) => b.status == CatalogStatus.ready && a.fetchedAt != b.fetchedAt,
+            listener: (_, state) => CartController.instance.refreshProducts(state.products),
+            child: MaterialApp.router(
+              title: 'MirKasir',
+              debugShowCheckedModeBanner: false,
+              // Selalu terang: mudah dibaca di toko dan untuk pengguna lanjut usia.
+              theme: MirTheme.light,
+              themeMode: ThemeMode.light,
+              routerConfig: AppRouter.router,
+            ),
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import '../../../core/widgets/app_widgets.dart' show showAddToCartSheet;
 import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/mock/mock_data.dart';
+import '../../widgets/held_notes.dart';
 
 /// Layar jual gaya Soft UI (docs/design/soft-ui.html):
 /// daftar produk bergambar, jumlah langsung di baris, kartu total + Bayar.
@@ -49,7 +50,7 @@ class _SellScreenState extends State<SellScreen> {
 
   void _add(Product p) {
     final u = p.mainUnit;
-    CartController.instance.add(p, u, u.step < 1 ? 1 : u.step);
+    showCartProblem(context, CartController.instance.add(p, u, u.step < 1 ? 1 : u.step));
   }
 
   void _minus(CartController cart, Product p) {
@@ -57,6 +58,20 @@ class _SellScreenState extends State<SellScreen> {
     if (l == null) return;
     final step = l.unit.step < 1 ? 1.0 : l.unit.step;
     cart.setQty(l, l.qty - step);
+  }
+
+  /// Ketuk angka jumlah di baris produk → ketik jumlah (37,5 kg tanpa 73 ketukan).
+  Future<void> _typeQty(CartController cart, Product p) async {
+    final l = _mainLine(cart, p);
+    if (l == null) return;
+    final v = await showMirQtyInput(
+      context,
+      title: '${p.name} (${l.unit.name})',
+      unit: l.unit.name,
+      value: l.qty,
+      allowDecimal: l.unit.decimal,
+    );
+    if (v != null && mounted) showCartProblem(context, cart.setQty(l, v));
   }
 
   /// Jumlah di nota untuk satuan utama, mis. "2" atau "1,5".
@@ -170,6 +185,8 @@ class _SellScreenState extends State<SellScreen> {
                           ],
                         ),
                       ),
+                      // Nota yang ditahan (pelanggan masih memilih barang).
+                      HeldNotesStrip(padding: pad),
                       SizedBox(
                         height: 60,
                         child: ListView.separated(
@@ -264,7 +281,9 @@ class _SellScreenState extends State<SellScreen> {
                             child: _TotalBar(
                               count: cart.itemCount,
                               total: cart.previewTotal,
+                              label: cart.activeLabel,
                               onOpen: () => context.push('/cart'),
+                              onHold: cart.isEmpty ? null : () => holdCurrentNote(context),
                               onPay: cart.isEmpty ? null : () => context.push('/checkout'),
                             ),
                           ),
@@ -308,16 +327,26 @@ class _SellScreenState extends State<SellScreen> {
       onTap: empty ? null : () => showAddToCartSheet(context, p),
       onAdd: empty ? null : () => _add(p),
       onMinus: () => _minus(cart, p),
+      onQtyTap: _mainLine(cart, p) == null ? null : () => _typeQty(cart, p),
     );
   }
 }
 
 /// Kartu total nota berjalan + tombol Bayar emas.
 class _TotalBar extends StatelessWidget {
-  const _TotalBar({required this.count, required this.total, required this.onOpen, required this.onPay});
+  const _TotalBar({
+    required this.count,
+    required this.total,
+    required this.onOpen,
+    required this.onHold,
+    required this.onPay,
+    this.label,
+  });
   final int count;
   final int total;
+  final String? label;
   final VoidCallback onOpen;
+  final VoidCallback? onHold;
   final VoidCallback? onPay;
 
   @override
@@ -346,7 +375,12 @@ class _TotalBar extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('$count barang · lihat nota', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
+                      Text(
+                        label == null ? '$count barang · lihat nota' : '$label · $count barang',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                      ),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
@@ -358,6 +392,21 @@ class _TotalBar extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(width: MirSpace.s8),
+            // Tahan nota: pelanggan masih memilih, layani pelanggan berikutnya dulu.
+            Tooltip(
+              message: 'Tahan nota',
+              child: MirPressable(
+                onTap: onHold,
+                color: MirPalette.canvas,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: MirPalette.line),
+                ),
+                semanticLabel: 'Tahan nota',
+                child: SizedBox(width: 52, height: 52, child: Icon(Icons.pause_rounded, color: cs.onSurface)),
               ),
             ),
             const SizedBox(width: MirSpace.s8),

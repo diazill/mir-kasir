@@ -18,6 +18,9 @@ import 'package:mirkasir/data/auth/session_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_source.dart';
 import 'package:mirkasir/data/sales/sales.dart';
+import 'package:mirkasir/data/mock/mock_data.dart' show walkIn;
+import 'package:mirkasir/data/mock/cart_controller.dart';
+import 'package:mirkasir/data/sales/store_info.dart';
 import 'package:mirkasir/data/update/app_update.dart';
 import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
 import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
@@ -44,7 +47,12 @@ int _bits(int b) {
   return n;
 }
 
-Future<GoRouter> _pump(WidgetTester tester, String path, PrinterCubit printer) async {
+Future<GoRouter> _pump(
+  WidgetTester tester,
+  String path,
+  PrinterCubit printer, {
+  SalesService sales = const EmptySalesService(),
+}) async {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -69,9 +77,12 @@ Future<GoRouter> _pump(WidgetTester tester, String path, PrinterCubit printer) a
         ),
         BlocProvider(create: (_) => CatalogCubit(const MockCatalogSource())),
         BlocProvider(create: (_) => WarehouseCubit(DemoWarehouseService(delay: Duration.zero))..load()),
-        BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
+        BlocProvider(create: (_) => SalesCubit(sales)),
         BlocProvider(create: (_) => UpdateCubit(const NoUpdateService(), const ChannelAppPlatform())),
         BlocProvider.value(value: printer),
+        BlocProvider(
+          create: (_) => StoreInfoCubit(const _Store(StoreInfo(name: 'MIR Pakan Ternak', address: 'Salatiga')))..load(),
+        ),
       ],
       child: MaterialApp.router(theme: MirTheme.light, routerConfig: router),
     ),
@@ -183,6 +194,25 @@ void main() {
     });
   });
 
+  testWidgets('riwayat: detail nota → cetak ulang struk bertanda SALINAN, tanpa transaksi baru', (tester) async {
+    final port = FakePrinterPort();
+    final printer = PrinterCubit(port, MemoryPrinterStore());
+    await printer.select(port.devices.first);
+    final sales = _OneSale();
+    await _pump(tester, '/nota/91', printer, sales: sales);
+    appMode.value = MirAppMode.kasir;
+    expect(find.text('INV-0091 · 10.05'), findsOneWidget);
+    expect(find.text('Kasir Sari'), findsOneWidget);
+    await _tap(tester, find.text('Cetak ulang struk'));
+    expect(find.text('Salinan struk dikirim ke printer'), findsOneWidget);
+    final bytes = port.writes.single;
+    expect(_find(bytes, ascii.encode('MIR Pakan Ternak')), isNonNegative);
+    expect(_find(bytes, ascii.encode('SALINAN')), isNonNegative);
+    expect(_find(bytes, ascii.encode('INV-0091')), isNonNegative);
+    expect(sales.fetched, [91]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('label barcode: belum ada printer → pilih → tercetak 2 lembar', (tester) async {
     final port = FakePrinterPort();
     final printer = PrinterCubit(port, MemoryPrinterStore());
@@ -213,4 +243,31 @@ void main() {
     expect(find.text('Halaman uji dikirim'), findsOneWidget);
     expect(_find(port.writes.single, ascii.encode('Tes printer MIR Kasir')), isNonNegative);
   });
+}
+
+class _Store implements StoreInfoService {
+  const _Store(this.info);
+  final StoreInfo info;
+  @override
+  Future<StoreInfo> fetch() async => info;
+}
+
+class _OneSale implements SalesService {
+  final fetched = <int>[];
+  @override
+  Future<List<SaleRow>> fetchDay(DateTime day) async => const [];
+  @override
+  Future<Receipt> fetchReceipt(int id) async {
+    fetched.add(id);
+    return Receipt(
+      number: 'INV-0091',
+      time: DateTime(2026, 12, 10, 10, 5),
+      customer: walkIn,
+      method: PayMethod.tunai,
+      lines: const [ReceiptLine('Bekatul', '2 Kg', 12000, price: 6000)],
+      total: 12000,
+      paid: 20000,
+      cashier: 'Sari',
+    );
+  }
 }

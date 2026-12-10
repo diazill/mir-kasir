@@ -394,7 +394,63 @@ class MirRunningCard extends StatelessWidget {
   }
 }
 
-/// Jumlah: tombol − dan +, dan angkanya bisa diketik.
+/// Dialog ketik jumlah (mis. 37,5 kg) dengan keyboard angka. Titik dan koma sama-sama desimal.
+/// Null = batal atau isian tidak sah.
+Future<double?> showMirQtyInput(
+  BuildContext context, {
+  required String title,
+  required String unit,
+  double? value,
+  bool allowDecimal = false,
+  double min = 0,
+}) async {
+  final v = value;
+  final ctrl = TextEditingController(
+    text: v == null ? '' : (v % 1 == 0 ? v.toInt().toString() : v.toString().replaceAll('.', ',')),
+  );
+  ctrl.selection = TextSelection(baseOffset: 0, extentOffset: ctrl.text.length);
+  double? parse(String s) {
+    final n = double.tryParse(s.trim().replaceAll(',', '.'));
+    if (n == null || n <= 0 || n < min) return null;
+    return allowDecimal ? n : n.roundToDouble();
+  }
+
+  final res = await showDialog<double>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final ok = parse(ctrl.text) != null;
+        return AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.numberWithOptions(decimal: allowDecimal),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(allowDecimal ? r'[0-9.,]' : r'[0-9]'))],
+            style: MirType.numberL,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              suffixText: unit,
+              helperText: allowDecimal ? 'Boleh pecahan, mis. 37,5' : 'Bilangan bulat',
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (s) {
+              final n = parse(s);
+              if (n != null) Navigator.pop(ctx, n);
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+            FilledButton(onPressed: ok ? () => Navigator.pop(ctx, parse(ctrl.text)) : null, child: const Text('Pakai')),
+          ],
+        );
+      },
+    ),
+  );
+  return res;
+}
+
+/// Jumlah: tombol − dan +, dan angkanya bisa diketik (kotak putih bergaris + ikon pensil).
 class MirQtyField extends StatelessWidget {
   const MirQtyField({
     super.key,
@@ -416,31 +472,15 @@ class MirQtyField extends StatelessWidget {
   final bool allowDecimal;
 
   Future<void> _type(BuildContext context) async {
-    // Tanpa pemisah ribuan; titik dan koma sama-sama dianggap desimal.
-    final ctrl = TextEditingController(
-      text: value % 1 == 0 ? value.toInt().toString() : value.toString().replaceAll('.', ','),
+    final res = await showMirQtyInput(
+      context,
+      title: 'Jumlah ($unit)',
+      unit: unit,
+      value: value,
+      allowDecimal: allowDecimal,
+      min: min,
     );
-    double? parse(String v) => double.tryParse(v.trim().replaceAll(',', '.'));
-    final res = await showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Jumlah ($unit)'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.numberWithOptions(decimal: allowDecimal),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(allowDecimal ? r'[0-9.,]' : r'[0-9]'))],
-          style: MirType.numberL,
-          decoration: InputDecoration(suffixText: unit),
-          onSubmitted: (v) => Navigator.pop(ctx, parse(v)),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, parse(ctrl.text)), child: const Text('Pakai')),
-        ],
-      ),
-    );
-    if (res != null && res >= min) onChanged(res);
+    if (res != null) onChanged(res);
   }
 
   @override
@@ -461,11 +501,23 @@ class MirQtyField extends StatelessWidget {
             onTap: () => _type(context),
             semanticLabel: 'Jumlah ${qty(value)} $unit, ketuk untuk mengetik',
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 84, minHeight: 48),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: MirSpace.s8),
-                  child: Text('${qty(value)} $unit', style: MirType.price.copyWith(color: cs.onSurface)),
+              constraints: const BoxConstraints(minWidth: 84, minHeight: 44),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: MirSpace.s8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: MirPalette.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: MirPalette.line),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('${qty(value)} $unit', style: MirType.price.copyWith(color: cs.onSurface)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.edit_rounded, size: 16, color: cs.onSurfaceVariant),
+                  ],
                 ),
               ),
             ),

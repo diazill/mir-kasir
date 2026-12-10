@@ -61,10 +61,11 @@ Terakhir diperbarui: 15 November 2026
 
 ### POS-03 Keranjang penjualan — `[~]`
 - [x] Tambah barang, pilih satuan (karung/kg), catatan per item, hapus dengan "Batalkan"
-- [~] Atur jumlah: hanya tombol − dan +. **Belum bisa mengetik jumlah** (37,5 kg = 73 ketukan)
+- [x] Atur jumlah: tombol − dan +, dan angka jumlah bisa diketuk untuk diketik (layar Jual, Nota, Scan, lembar tambah barang; 10 Des 2026). Desimal mengikuti `allow_decimal_qty`
 - [x] Pratinjau total berubah langsung
-- [ ] Keranjang selamat saat aplikasi ditutup atau login ulang (sekarang hanya di memori)
-- [ ] Pencegahan jumlah melebihi stok
+- [x] Nota selamat saat aplikasi ditutup atau sesi habis: disimpan di Hive (`kasir_nota`), termasuk kunci anti-dobel (10 Des 2026). Keluar akun = nota dihapus
+- [x] **Tahan nota** (permintaan pemilik 10 Des 2026): kasir menahan nota pelanggan A (nama/ciri boleh kosong, otomatis "Pelanggan N"), melayani B, lalu melanjutkan A dari deretan nota ditahan di layar Jual. Nota berjalan ikut ditahan otomatis saat melanjutkan nota lain. Nama pelanggan ikut di catatan nota server
+- [x] Pencegahan jumlah melebihi stok (stok `/sync/catalog`, semua satuan dihitung dalam satuan dasar; katalog publik tanpa stok tidak dibatasi). Stok di nota ikut diperbarui saat katalog dimuat ulang
 
 ### POS-04 Harga — `[~]`
 - [x] Harga mengikuti satuan (pratinjau dari `/sync/catalog`: harga eceran khusus satuan, atau harga dasar × isi)
@@ -95,18 +96,18 @@ Terakhir diperbarui: 15 November 2026
 - [x] Opsi **Bon dan bayar sebagian disembunyikan** di alur jual selama ditunda
 
 ### POS-07 Struk — `[~]`
-- [ ] Kepala struk dari server (nama toko, alamat, telepon, catatan kaki) → prompt `docs/07` §2
+- [x] Kepala struk dari `GET /store` (nama toko, alamat, telepon, catatan kaki), salinan terakhir disimpan di HP (10 Des 2026)
 - [x] Tampilan struk: nomor, item, total, pembayaran, kembalian/sisa
-- [ ] Cetak struk ke printer thermal Bluetooth (printer: Smartcom portabel 80 mm; jalur cetak sudah ada lewat label barcode)
+- [x] Cetak struk ESC/POS 80 mm (48 huruf) ke printer Bluetooth (10 Des 2026). **Belum diuji di printer asli** (printer belum dibeli)
 - [ ] Izin Bluetooth di `AndroidManifest`
 - [ ] Kirim lewat WhatsApp
 - [x] Pengaturan printer: pilih printer Bluetooth yang sudah dipasangkan, diingat di HP, cetak uji
 
 ### POS-08 Riwayat transaksi — `[~]`
 - [x] Daftar transaksi hari ini, cari nota/pelanggan, detail
-- [ ] `GET /pos/transactions`
-- [ ] Cetak ulang
-- [ ] **Kriteria PRD:** cetak ulang tidak membuat transaksi baru
+- [x] `GET /pos/transactions`
+- [x] Cetak ulang: Riwayat → detail nota (`GET /pos/transactions/{id}`) → Cetak ulang struk, bertanda "SALINAN / CETAK ULANG" (10 Des 2026)
+- [x] **Kriteria PRD:** cetak ulang tidak membuat transaksi baru (hanya membaca nota)
 - [ ] Ringkasan hari ini untuk Beranda (total, jumlah nota, per metode, per jam) → prompt `docs/07` §2
 
 ### POS-09 Pesanan online — `[~]`
@@ -172,11 +173,11 @@ Terakhir diperbarui: 15 November 2026
 
 ## 4. Kasus gagal (PRD §5)
 
-- [ ] Stok tidak cukup (`STOK_TIDAK_CUKUP`): tampilkan produk bermasalah dan stok tersedia
+- [x] Stok tidak cukup (`STOK_TIDAK_CUKUP`): pesan server + barangnya ditandai merah di nota dengan stok dari server, tombol "Ubah jumlah" (10 Des 2026)
 - [ ] Sinyal putus: coba ulang dengan `Idempotency-Key` yang sama + status "menunggu konfirmasi server"
 - [ ] Harga berubah: tampilkan selisih sebelum cetak struk
 - [~] Printer tidak terhubung: transaksi tetap tersimpan (baru berupa pesan singkat; cetak ulang belum ada)
-- [ ] Sesi kedaluwarsa: login ulang tanpa kehilangan keranjang
+- [x] Sesi kedaluwarsa: login ulang tanpa kehilangan nota (nota disimpan di HP; hanya keluar akun yang menghapus)
 
 ## 5. Integrasi API (PRD §6)
 
@@ -311,3 +312,4 @@ Kategori produk tidak masuk daftar ini: backend dan toko online sudah punya kate
 - [x] Pemilik mengisi 4 Secrets kunci rilis (langkah 2). Rilis pertama `v1.1.0` terbit lewat Actions (7 Des 2026)
 - [ ] Dashboard: tabel `app_releases`, webhook GitHub Release, halaman "Aplikasi Kasir", `GET /app/kasir/latest` → prompt `docs/08-prompt-dashboard-rilis-aplikasi.md` (menunggu dikerjakan di dashboard)
 - [x] Aplikasi: kartu "Versi X tersedia" di Beranda + catatan + tombol Unduh (arm64 / HP lama); versi terpasang di Pengaturan. Tanpa paket baru: saluran Android `mir/app` di `MainActivity.kt` (versi + buka link). Diam saat API 404
+- [x] Perbarui dari dalam aplikasi (10 Des 2026): unduh APK sesuai jenis HP (arm64 / HP lama) dengan progres dan Batal, cek ukuran file, izin `REQUEST_INSTALL_PACKAGES` (sekali), lalu layar pasang Android lewat FileProvider (`cache/updates`). Android menolak APK bertanda tangan lain. Unduh lewat browser tetap ada sebagai cadangan. **Belum diuji di HP** (menunggu `GET /app/kasir/latest` di dashboard)

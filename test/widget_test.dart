@@ -14,6 +14,7 @@ import 'package:mirkasir/data/auth/session_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_cubit.dart';
 import 'package:mirkasir/data/catalog/catalog_source.dart';
 import 'package:mirkasir/data/sales/sales.dart';
+import 'package:mirkasir/data/sales/store_info.dart';
 import 'package:mirkasir/data/update/app_update.dart';
 import 'package:mirkasir/data/warehouse/demo_warehouse_service.dart';
 import 'package:mirkasir/data/warehouse/warehouse_cubit.dart';
@@ -46,6 +47,7 @@ Widget _withCatalog(Widget child) => RepositoryProvider<WarehouseService>(
       BlocProvider(create: (_) => SalesCubit(const EmptySalesService())),
       BlocProvider(create: (_) => UpdateCubit(const NoUpdateService(), const ChannelAppPlatform())),
       BlocProvider(create: (_) => PrinterCubit(FakePrinterPort(), MemoryPrinterStore())),
+      BlocProvider(create: (_) => StoreInfoCubit(const DefaultStoreInfoService())),
     ],
     child: child,
   ),
@@ -164,6 +166,59 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
   }
+
+  testWidgets('tahan nota pelanggan A, layani B, lanjutkan A (360dp, teks 130%)', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final cart = CartController.instance..clearAll();
+    addTearDown(cart.clearAll);
+    cart.add(products[0], products[0].mainUnit, 2);
+
+    final router = AppRouter.create();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      _withCatalog(
+        MaterialApp.router(
+          theme: MirTheme.light,
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    router.go('/sell');
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    await tester.tap(find.bySemanticsLabel('Tahan nota'));
+    await settle();
+    await tester.enterText(find.byType(TextField).last, 'Pak Budi');
+    await tester.tap(find.widgetWithText(FilledButton, 'Tahan nota'));
+    await settle();
+    expect(cart.isEmpty, isTrue);
+    expect(find.text('Pak Budi'), findsOneWidget);
+    expect(find.text('1 nota ditahan · ketuk untuk melanjutkan'), findsOneWidget);
+
+    // Pelanggan B, lalu kembali ke Pak Budi: nota B ikut ditahan otomatis.
+    cart.add(products[1], products[1].mainUnit, 1);
+    await settle();
+    await tester.tap(find.text('Pak Budi'));
+    await settle();
+    expect(cart.activeLabel, 'Pak Budi');
+    expect(cart.lines.single.product.id, products[0].id);
+    expect(find.text('Pelanggan 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
 
   testWidgets('beranda Mode Gudang tampil rapi dan navigasinya berganti', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);

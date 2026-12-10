@@ -5,7 +5,22 @@ Versi terbaru di paling atas. Format judul versi: `## 1.2.0 — 2026-12-31` (dib
 
 ## Belum dirilis
 
-- Pemberitahuan "Versi baru tersedia" di Beranda, dengan catatan perubahan dan tombol Unduh (aktif setelah dashboard diperbarui).
+## 1.2.0 — 2026-12-10
+
+**Penting, sekali saja:** pasang versi ini secara manual (cukup timpa, tidak perlu hapus aplikasi lama). Mulai versi berikutnya, pembaruan cukup lewat tombol **Perbarui sekarang** di Beranda.
+
+**Mode Kasir**
+- Cetak struk ke printer thermal Bluetooth: tekan **Cetak** setelah transaksi tersimpan. Kepala struk (nama toko, alamat, telepon, catatan kaki) diambil dari Pengaturan Toko di panel admin.
+- Cetak ulang struk: buka **Riwayat**, ketuk notanya, tekan **Cetak ulang struk**. Struk ditandai "SALINAN" dan tidak membuat transaksi baru.
+- Jumlah barang bisa diketik: ketuk angka jumlahnya (di layar Jual, Nota, atau Scan), lalu ketik, mis. 37,5.
+- **Tahan nota**: pelanggan masih memilih barang? Tekan tombol ⏸ (di samping Bayar) atau **Tahan** di layar Nota, beri nama/ciri pelanggan, lalu layani pelanggan berikutnya. Nota yang ditahan tampil di atas layar Jual; ketuk untuk melanjutkan.
+- Nota tidak hilang lagi saat aplikasi tertutup atau HP mati. Nota hanya terhapus bila disimpan, dikosongkan, atau saat keluar akun.
+- Jumlah tidak bisa melebihi stok. Bila server menolak karena stok kurang, barangnya ditandai merah di nota dan bisa langsung diubah jumlahnya.
+- Layar Scan: daftar barang bisa digeser turun (kamera hampir penuh) atau naik (daftar penuh). Ketuk judul daftar untuk berganti ukuran.
+
+**Lainnya**
+- Pemberitahuan "Versi baru tersedia" di Beranda, dengan catatan perubahan.
+- **Perbarui dari dalam aplikasi:** tekan **Perbarui sekarang**, tunggu unduhan selesai, lalu pilih **Pasang** di layar Android. Pertama kali, Android meminta izin "Izinkan dari sumber ini" (sekali saja). Data login dan nota tetap tersimpan.
 - Pengaturan menampilkan versi aplikasi yang terpasang.
 
 ## 1.1.0 — 2026-12-07

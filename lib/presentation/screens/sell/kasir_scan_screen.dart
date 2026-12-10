@@ -10,6 +10,7 @@ import '../../../data/api/mir_api.dart';
 import '../../../data/catalog/catalog_cubit.dart';
 import '../../../data/mock/cart_controller.dart';
 import '../../../data/mock/mock_data.dart';
+import '../../widgets/held_notes.dart';
 import '../../../data/warehouse/warehouse_models.dart';
 import '../../../data/warehouse/warehouse_service.dart';
 import '../warehouse/warehouse_widgets.dart';
@@ -52,6 +53,9 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
   /// Baris yang baru ditambah (disorot sebentar).
   String? _flashKey;
 
+  /// Lembar daftar: geser turun → kamera hampir penuh, geser naik → daftar layar penuh.
+  final _sheet = DraggableScrollableController();
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +67,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
   @override
   void dispose() {
     _cam?.dispose();
+    _sheet.dispose();
     _code.dispose();
     _codeFocus.dispose();
     super.dispose();
@@ -149,7 +154,13 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
 
     final product = _toProduct(info);
     final cart = CartController.instance;
-    cart.add(product, product.units.first, 1);
+    final problem = cart.add(product, product.units.first, 1);
+    if (problem != null) {
+      HapticFeedback.heavyImpact();
+      _show(problem, _Tone.error);
+      _refocus();
+      return;
+    }
     HapticFeedback.mediumImpact();
     final line = cart.lines.firstWhere((l) => l.product.id == product.id && l.unit.name == product.units.first.name);
     final lowStock = info.stockBaseQty < line.qty * info.conversionQty;
@@ -192,71 +203,120 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
     if (code != null) await _handle(code);
   }
 
+  /// Ketuk pegangan/kepala lembar: kecil → sedang → penuh → sedang.
+  void _cycleSheet(double min, double mid, double max) {
+    if (!_sheet.isAttached) return;
+    final now = _sheet.size;
+    final target = now < mid - 0.02 ? mid : (now < max - 0.02 ? max : mid);
+    _sheet.animateTo(target, duration: MirMotion.of(context, MirMotion.base), curve: MirMotion.curve);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final h = MediaQuery.sizeOf(context).height;
+    final pad = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: MirPalette.ink900,
-      body: Column(
-        children: [
-          // Kamera ±42% tinggi layar.
-          SizedBox(
-            height: (h * 0.42).clamp(260, 420),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _cam == null ? _desktopInput(context) : _camera(),
-                // Tombol tutup/senter/ketik di pojok atas (Stack memberi tinggi penuh → harus di-Align).
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(MirSpace.s12),
-                      child: Row(
-                        children: [
-                          _GlassButton(icon: Icons.close_rounded, tooltip: 'Tutup', onTap: () => context.pop()),
-                          const Spacer(),
-                          if (_cam != null) ...[
-                            _GlassButton(
-                              icon: _torch ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
-                              tooltip: _torch ? 'Matikan senter' : 'Nyalakan senter',
-                              onTap: () async {
-                                await _cam!.toggleTorch();
-                                if (mounted) setState(() => _torch = !_torch);
-                              },
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final h = box.maxHeight;
+          // Tiga posisi lembar: kecil (kepala + tombol nota), sedang (kamera ±42%), penuh (di bawah status bar).
+          final camH = (h * 0.42).clamp(260.0, 420.0);
+          final maxS = ((h - pad.top) / h).clamp(0.5, 1.0);
+          final midS = ((h - camH + 24) / h).clamp(0.3, maxS);
+          final minS = ((200 + pad.bottom) / h).clamp(0.12, midS);
+
+          return Stack(
+            children: [
+              // Kamera selalu selebar layar; yang terlihat = bagian di atas lembar.
+              Positioned.fill(child: _cam == null ? _desktopInput(context) : _camera()),
+              AnimatedBuilder(
+                animation: _sheet,
+                builder: (context, _) {
+                  final sheetPx = (_sheet.isAttached ? _sheet.size : midS) * h;
+                  final visible = h - sheetPx;
+                  return Stack(
+                    children: [
+                      // Bingkai bidik di tengah area kamera yang terlihat.
+                      if (_cam != null && visible > 220)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: (pad.top + (visible - pad.top) / 2 - 75 - 12).clamp(pad.top + 64, double.infinity),
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                width: 240,
+                                height: 150,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: const Color(0xFF4ADE80), width: 3),
+                                ),
+                              ),
                             ),
-                            const SizedBox(width: MirSpace.s8),
-                            _GlassButton(icon: Icons.keyboard_alt_outlined, tooltip: 'Ketik barcode', onTap: _typeCode),
-                          ],
-                        ],
+                          ),
+                        ),
+                      // Pesan hasil scan terakhir, tepat di atas lembar.
+                      Positioned(
+                        left: MirSpace.s12,
+                        right: MirSpace.s12,
+                        bottom: sheetPx + MirSpace.s12,
+                        child: AnimatedSwitcher(
+                          duration: MirMotion.of(context, MirMotion.fast),
+                          child: _banner == null || visible < pad.top + 120
+                              ? const SizedBox.shrink()
+                              : _BannerView(key: ValueKey(_bannerId), banner: _banner!),
+                        ),
                       ),
+                    ],
+                  );
+                },
+              ),
+              // Tombol tutup/senter/ketik di pojok atas.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(MirSpace.s12),
+                    child: Row(
+                      children: [
+                        _GlassButton(icon: Icons.close_rounded, tooltip: 'Tutup', onTap: () => context.pop()),
+                        const Spacer(),
+                        if (_cam != null) ...[
+                          _GlassButton(
+                            icon: _torch ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+                            tooltip: _torch ? 'Matikan senter' : 'Nyalakan senter',
+                            onTap: () async {
+                              await _cam!.toggleTorch();
+                              if (mounted) setState(() => _torch = !_torch);
+                            },
+                          ),
+                          const SizedBox(width: MirSpace.s8),
+                          _GlassButton(icon: Icons.keyboard_alt_outlined, tooltip: 'Ketik barcode', onTap: _typeCode),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-                // Pesan hasil scan terakhir, di bawah area kamera.
-                Positioned(
-                  left: MirSpace.s12,
-                  right: MirSpace.s12,
-                  bottom: 36,
-                  child: AnimatedSwitcher(
-                    duration: MirMotion.of(context, MirMotion.fast),
-                    child: _banner == null
-                        ? const SizedBox.shrink()
-                        : _BannerView(key: ValueKey(_bannerId), banner: _banner!),
-                  ),
+              ),
+              DraggableScrollableSheet(
+                controller: _sheet,
+                initialChildSize: midS,
+                minChildSize: minS,
+                maxChildSize: maxS,
+                snap: true,
+                snapSizes: [midS],
+                builder: (context, scroll) => _ScannedPanel(
+                  flashKey: _flashKey,
+                  scroll: scroll,
+                  onHandleTap: () => _cycleSheet(minS, midS, maxS),
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            // Lembar daftar menumpuk sedikit di atas kamera.
-            child: Transform.translate(
-              offset: const Offset(0, -24),
-              child: _ScannedPanel(flashKey: _flashKey),
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -275,20 +335,6 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
             text: e.errorCode == MobileScannerErrorCode.permissionDenied
                 ? 'Izin kamera ditolak. Izinkan di Pengaturan HP, atau ketik barcode.'
                 : 'Kamera tidak bisa dibuka. Ketik barcode lewat tombol keyboard.',
-          ),
-        ),
-        // Bingkai bidik dengan sudut hijau.
-        IgnorePointer(
-          child: Center(
-            child: Container(
-              width: 240,
-              height: 150,
-              margin: const EdgeInsets.only(bottom: 24),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF4ADE80), width: 3),
-              ),
-            ),
           ),
         ),
       ],
@@ -354,90 +400,123 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
 }
 
 /// Daftar barang di nota berjalan, total, dan tombol lihat nota.
+/// Lembar daftar barang di nota berjalan: kepala (jumlah + total), daftar, tombol lihat nota.
+/// Seluruh lembar bisa digeser (lewat [scroll]); tombol Lihat nota selalu di bawah.
 class _ScannedPanel extends StatelessWidget {
-  const _ScannedPanel({required this.flashKey});
+  const _ScannedPanel({required this.flashKey, required this.scroll, required this.onHandleTap});
   final String? flashKey;
+  final ScrollController scroll;
+  final VoidCallback onHandleTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cart = CartController.instance;
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return ListenableBuilder(
       listenable: cart,
       builder: (context, _) {
         // Yang terakhir di-scan paling atas.
         final lines = cart.lines.reversed.toList();
-        return Container(
-          decoration: const BoxDecoration(
-            color: MirPalette.canvas,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(color: MirPalette.ink300, borderRadius: BorderRadius.circular(3)),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s12, MirSpace.screen, MirSpace.s8),
-                child: MirCentered(
-                  maxWidth: 720,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Barang di-scan', style: MirType.title.copyWith(color: cs.onSurface)),
-                            Text(
-                              '${cart.itemCount} barang',
-                              style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
-                            ),
-                          ],
+        final header = Semantics(
+          button: true,
+          label: 'Geser naik atau turun untuk mengubah ukuran daftar',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onHandleTap,
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(color: MirPalette.ink300, borderRadius: BorderRadius.circular(3)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s12, MirSpace.screen, MirSpace.s8),
+                  child: MirCentered(
+                    maxWidth: 720,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Barang di-scan', style: MirType.title.copyWith(color: cs.onSurface)),
+                              Text(
+                                '${cart.itemCount} barang',
+                                style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: MirSpace.s8),
-                      // Total maks separuh lebar; mengecil bila angkanya panjang (teks besar).
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.bottomRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
+                        const SizedBox(width: MirSpace.s8),
+                        // Total maks separuh lebar; mengecil bila angkanya panjang (teks besar).
+                        Flexible(
+                          child: Align(
                             alignment: Alignment.bottomRight,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text('Total', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
-                                MirSwap(
-                                  id: cart.previewTotal,
-                                  child: Text(
-                                    rupiah(cart.previewTotal),
-                                    style: MirType.numberM.copyWith(color: cs.primary),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.bottomRight,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('Total', style: MirType.caption.copyWith(color: cs.onSurfaceVariant)),
+                                  MirSwap(
+                                    id: cart.previewTotal,
+                                    child: Text(
+                                      rupiah(cart.previewTotal),
+                                      style: MirType.numberM.copyWith(color: cs.primary),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: lines.isEmpty
-                    ? MirEmptyState(
-                        icon: Icons.qr_code_scanner_rounded,
-                        title: 'Belum ada barang',
-                        message: kHasCamera
-                            ? 'Arahkan kamera ke barcode. Barang yang ter-scan langsung muncul di sini.'
-                            : 'Scan dengan scanner USB atau ketik barcode. Barangnya langsung muncul di sini.',
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s4, MirSpace.screen, MirSpace.s12),
+              ],
+            ),
+          ),
+        );
+
+        // Ruang di bawah daftar supaya baris terakhir tidak tertutup tombol Lihat nota.
+        final barSpace = 96 + bottom;
+
+        return Material(
+          color: MirPalette.canvas,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+          elevation: 8,
+          shadowColor: const Color(0x66000000),
+          child: Stack(
+            children: [
+              CustomScrollView(
+                controller: scroll,
+                slivers: [
+                  SliverToBoxAdapter(child: header),
+                  if (lines.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: barSpace),
+                        child: MirEmptyState(
+                          icon: Icons.qr_code_scanner_rounded,
+                          title: 'Belum ada barang',
+                          message: kHasCamera
+                              ? 'Arahkan kamera ke barcode. Barang yang ter-scan langsung muncul di sini.'
+                              : 'Scan dengan scanner USB atau ketik barcode. Barangnya langsung muncul di sini.',
+                        ),
+                      ),
+                    )
+                  else ...[
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s4, MirSpace.screen, 0),
+                      sliver: SliverList.separated(
                         itemCount: lines.length,
                         separatorBuilder: (_, _) => const SizedBox(height: MirSpace.s8),
                         itemBuilder: (_, i) {
@@ -449,24 +528,45 @@ class _ScannedPanel extends StatelessWidget {
                           );
                         },
                       ),
+                    ),
+                    // Petunjuk di bawah daftar: ruang kosong tidak terlihat seperti tampilan rusak.
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: MirSpace.s16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.qr_code_scanner_rounded, size: 18, color: cs.onSurfaceVariant),
+                            const SizedBox(width: MirSpace.s8),
+                            Flexible(
+                              child: Text(
+                                'Scan barang berikutnya',
+                                style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: SizedBox(height: barSpace)),
+                  ],
+                ],
               ),
-              Container(
-                padding: EdgeInsets.fromLTRB(
-                  MirSpace.screen,
-                  MirSpace.s12,
-                  MirSpace.screen,
-                  MirSpace.s12 + MediaQuery.paddingOf(context).bottom,
-                ),
-                decoration: const BoxDecoration(
-                  color: MirPalette.card,
-                  border: Border(top: BorderSide(color: MirPalette.line)),
-                ),
-                child: MirCentered(
-                  maxWidth: 640,
-                  child: MirPrimaryButton(
-                    label: cart.isEmpty ? 'Lihat nota' : 'Lihat nota · ${rupiah(cart.previewTotal)}',
-                    icon: Icons.receipt_long_rounded,
-                    onPressed: cart.isEmpty ? null : () => context.push('/cart'),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(MirSpace.screen, MirSpace.s12, MirSpace.screen, MirSpace.s12 + bottom),
+                  // Warna sama dengan lembar: satu permukaan, bukan bilah putih terpisah.
+                  color: MirPalette.canvas,
+                  child: MirCentered(
+                    maxWidth: 640,
+                    child: MirPrimaryButton(
+                      label: cart.isEmpty ? 'Lihat nota' : 'Lihat nota · ${rupiah(cart.previewTotal)}',
+                      icon: Icons.receipt_long_rounded,
+                      onPressed: cart.isEmpty ? null : () => context.push('/cart'),
+                    ),
                   ),
                 ),
               ),
@@ -509,7 +609,9 @@ class _ScannedRow extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
+        // Nama selebar kartu (nama produk asli panjang), di bawahnya harga + jumlah.
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(width: 52, height: 52, child: MirProductImage(image: image, radius: 14, showLabel: false)),
             const SizedBox(width: MirSpace.s12),
@@ -523,15 +625,34 @@ class _ScannedRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: MirType.bodyStrong.copyWith(color: cs.onSurface, height: 1.25),
                   ),
-                  Text(
-                    '${l.unit.name} · ${rupiah(l.unit.price)}',
-                    style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                  const SizedBox(height: MirSpace.s4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${l.unit.name} · ${rupiah(l.unit.price)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MirType.caption.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(rupiah(l.subtotal), style: MirType.price.copyWith(color: cs.onSurface)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: MirSpace.s8),
+                      _MiniStepper(line: l),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: MirSpace.s8),
-            _MiniStepper(line: l),
           ],
         ),
       ),
@@ -575,14 +696,35 @@ class _MiniStepper extends StatelessWidget {
             last ? MirPalette.dangerText : cs.onSurface,
             () => cart.setQty(line, line.qty - 1),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 36),
-            child: MirSwap(
-              id: line.qty,
-              child: Text(
-                qty(line.qty),
-                textAlign: TextAlign.center,
-                style: MirType.bodyStrong.copyWith(color: cs.onSurface, fontWeight: FontWeight.w800),
+          // Ketuk angka → ketik jumlah.
+          MirPressable(
+            onTap: () async {
+              final v = await showMirQtyInput(
+                context,
+                title: '${line.product.name} (${line.unit.name})',
+                unit: line.unit.name,
+                value: line.qty,
+                allowDecimal: line.unit.decimal,
+              );
+              if (v != null && context.mounted) showCartProblem(context, cart.setQty(line, v));
+            },
+            semanticLabel: 'Jumlah ${line.product.name} ${qty(line.qty)}, ketuk untuk mengetik',
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+              child: Center(
+                child: MirSwap(
+                  id: line.qty,
+                  child: Text(
+                    qty(line.qty),
+                    textAlign: TextAlign.center,
+                    style: MirType.bodyStrong.copyWith(
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w800,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -591,7 +733,7 @@ class _MiniStepper extends StatelessWidget {
             'Tambah ${line.product.name}',
             cs.primary,
             cs.onPrimary,
-            () => cart.setQty(line, line.qty + 1),
+            () => showCartProblem(context, cart.setQty(line, line.qty + 1)),
           ),
         ],
       ),

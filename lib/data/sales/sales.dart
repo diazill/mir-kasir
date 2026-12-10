@@ -2,6 +2,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../api/mir_api.dart';
+import '../mock/cart_controller.dart';
+import 'pos_service.dart';
 
 /// Satu nota dari `GET /pos/transactions` (kasir hanya melihat notanya sendiri).
 class SaleRow {
@@ -58,11 +60,24 @@ class SaleRow {
 abstract interface class SalesService {
   /// Nota pada [day] (bawaan hari ini), terbaru di atas.
   Future<List<SaleRow>> fetchDay(DateTime day);
+
+  /// Satu nota lengkap dengan barangnya, untuk lihat ulang dan cetak ulang struk.
+  Future<Receipt> fetchReceipt(int id);
 }
 
 class ApiSalesService implements SalesService {
   ApiSalesService(this._api);
   final MirApi _api;
+
+  @override
+  Future<Receipt> fetchReceipt(int id) async {
+    final json = await _api.getJson('/pos/transactions/$id');
+    final data = json['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('RESPON_TIDAK_VALID', 'Nota tidak bisa dibaca. Coba lagi.');
+    }
+    return receiptFromJson(data);
+  }
 
   @override
   Future<List<SaleRow>> fetchDay(DateTime day) async {
@@ -80,6 +95,9 @@ class EmptySalesService implements SalesService {
   const EmptySalesService();
   @override
   Future<List<SaleRow>> fetchDay(DateTime day) async => const [];
+
+  @override
+  Future<Receipt> fetchReceipt(int id) async => throw const ApiException('TIDAK_DITEMUKAN', 'Nota tidak ditemukan.');
 }
 
 enum SalesStatus { initial, loading, ready, failure }
