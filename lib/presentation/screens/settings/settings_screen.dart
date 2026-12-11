@@ -17,6 +17,7 @@ import '../../../data/mock/cart_controller.dart';
 import '../../../data/sales/sales.dart';
 import '../../../data/update/app_update.dart';
 import '../../widgets/app_update_card.dart';
+import '../../widgets/training_mode.dart';
 import '../../../data/warehouse/warehouse_cubit.dart';
 
 /// Akun + printer thermal (POS-01, POS-07).
@@ -142,6 +143,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: Space.lg),
+          // Mode latihan: hanya owner/admin (tes dan demo).
+          if (canUseTraining(user)) ...[
+            const SectionHeader('Latihan'),
+            const TrainingSwitchCard(),
+            const SizedBox(height: Space.lg),
+          ],
           const SectionHeader('Printer'),
           // Printer thermal Bluetooth 80 mm. Sekarang untuk label barcode; struk menyusul (POS-07).
           BlocBuilder<PrinterCubit, PrinterState>(

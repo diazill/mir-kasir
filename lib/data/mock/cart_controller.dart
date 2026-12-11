@@ -82,6 +82,7 @@ class Receipt {
     required this.paid,
     this.cashier,
     this.cancelled = false,
+    this.training = false,
   });
   final String number;
   final DateTime time;
@@ -92,6 +93,9 @@ class Receipt {
   final int paid;
   final String? cashier;
   final bool cancelled;
+
+  /// Struk mode latihan: tidak tersimpan di server, bukan bukti pembayaran.
+  final bool training;
 
   int get change => paid > total ? paid - total : 0;
   int get unpaid => paid < total ? total - paid : 0;
@@ -189,6 +193,49 @@ class CartController extends ChangeNotifier {
 
   CartStore? _store;
 
+  /// Nota asli yang disisihkan selama mode latihan; null = mode asli.
+  ({List<CartLine> lines, List<HeldNote> held, String? label, String? key})? _stash;
+  int _trainSeq = 1;
+
+  /// Mode latihan (owner/admin, untuk tes dan demo): transaksi TIDAK dikirim ke server,
+  /// stok dan riwayat tidak berubah, struk bernomor LATIHAN-xxxx. Tidak disimpan di HP:
+  /// aplikasi dibuka lagi = mode asli.
+  bool get training => _stash != null;
+
+  /// Nyalakan mode latihan. Nota asli (berjalan dan ditahan) disisihkan, nota latihan mulai kosong.
+  void startTraining() {
+    if (training) return;
+    _stash = (lines: List.of(lines), held: List.of(held), label: activeLabel, key: _saleKey);
+    lines.clear();
+    held.clear();
+    activeLabel = null;
+    _saleKey = null;
+    customer = walkIn;
+    method = PayMethod.tunai;
+    lastReceipt = null;
+    _trainSeq = 1;
+    super.notifyListeners();
+  }
+
+  /// Matikan mode latihan: nota latihan dibuang, nota asli kembali seperti semula.
+  void stopTraining() {
+    final st = _stash;
+    if (st == null) return;
+    _stash = null;
+    lines
+      ..clear()
+      ..addAll(st.lines);
+    held
+      ..clear()
+      ..addAll(st.held);
+    activeLabel = st.label;
+    _saleKey = st.key;
+    customer = walkIn;
+    method = PayMethod.tunai;
+    if (lastReceipt?.training ?? false) lastReceipt = null;
+    super.notifyListeners();
+  }
+
   /// Pasang penyimpanan HP lalu muat nota yang tersimpan (dipanggil sekali di main.dart).
   Future<void> attachStore(CartStore store) async {
     _store = store;
@@ -223,14 +270,15 @@ class CartController extends ChangeNotifier {
 
   void _save() {
     final s = _store;
-    if (s == null) return;
+    // Mode latihan: nota latihan tidak pernah ditulis ke HP (nota asli di penyimpanan tetap utuh).
+    if (s == null || training) return;
     s.write(jsonEncode(_toJson())).catchError((_) {});
   }
 
   /// Simpan nota ke server (`POST /pos/transactions` + Idempotency-Key).
   /// Yang dikirim hanya satuan, jumlah, cara bayar, dan uang diterima; harga dan total dari server.
   Future<Receipt> submit({required int paid}) async {
-    if (!localReceipts) {
+    if (!localReceipts && !training) {
       final service = pos;
       if (service == null) {
         throw const ApiException('BELUM_TERSAMBUNG', 'Penyimpanan nota belum tersambung di aplikasi ini.');
@@ -262,9 +310,12 @@ class CartController extends ChangeNotifier {
       clear();
       return r;
     }
-    await Future.delayed(const Duration(milliseconds: 900));
+    await Future.delayed(Duration(milliseconds: training ? 500 : 900));
     final r = Receipt(
-      number: 'TRX-${(_seq++).toString().padLeft(4, '0')}',
+      number: training
+          ? 'LATIHAN-${(_trainSeq++).toString().padLeft(4, '0')}'
+          : 'TRX-${(_seq++).toString().padLeft(4, '0')}',
+      training: training,
       time: DateTime.now(),
       customer: customer,
       method: method,
@@ -456,6 +507,7 @@ class CartController extends ChangeNotifier {
 
   /// Keluar akun: nota berjalan dan semua nota ditahan dihapus.
   void clearAll() {
+    _stash = null;
     held.clear();
     clear();
   }

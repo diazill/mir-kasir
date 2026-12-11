@@ -23,6 +23,8 @@ import 'package:mirkasir/data/mock/cart_controller.dart';
 import 'package:mirkasir/data/mock/mock_data.dart';
 import 'package:mirkasir/main.dart';
 
+import 'package:mirkasir/presentation/widgets/training_mode.dart';
+
 import 'support/fake_printer.dart';
 
 /// Layar membaca produk dari CatalogCubit; di tes pakai data contoh, tanpa internet.
@@ -214,7 +216,82 @@ void main() {
     expect(cart.activeLabel, 'Pak Budi');
     expect(cart.lines.single.product.id, products[0].id);
     expect(find.text('Pelanggan 1'), findsOneWidget);
+    // Pesan "dilanjutkan" tidak menutupi bilah total (tombol Tahan dan Bayar).
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.textContaining('dilanjutkan')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.bySemanticsLabel('Tahan nota')).dy),
+    );
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  test('mode latihan hanya untuk owner dan admin', () {
+    StaffUser u(String role) => StaffUser(id: 1, name: 'A', role: role);
+    expect(
+      [
+        for (final r in ['owner', 'admin', 'kasir', 'gudang']) canUseTraining(u(r)),
+      ],
+      [true, true, false, false],
+    );
+    expect(canUseTraining(null), isFalse);
+  });
+
+  testWidgets('owner: nyalakan mode latihan di Pengaturan → pita di semua layar → matikan (360dp, teks 130%)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final cart = CartController.instance..clearAll();
+    addTearDown(cart.clearAll);
+    cart.add(products[0], products[0].mainUnit, 2); // nota asli
+
+    final router = AppRouter.create();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      _withCatalog(
+        MaterialApp.router(
+          theme: MirTheme.light,
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: TrainingFrame(navigatorKey: router.routerDelegate.navigatorKey, child: child!),
+          ),
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    router.go('/settings');
+    await settle();
+    await tester.ensureVisible(find.text('Mode latihan'));
+    await tester.tap(find.text('Mode latihan'));
+    await settle();
+    await tester.tap(find.text('Nyalakan'));
+    await settle();
+    expect(cart.training, isTrue);
+    expect(cart.isEmpty, isTrue);
+    expect(find.text('MODE LATIHAN · transaksi tidak disimpan'), findsOneWidget);
+
+    router.go('/sell');
+    await settle();
+    expect(find.text('MODE LATIHAN · transaksi tidak disimpan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Matikan'));
+    await settle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Matikan'));
+    await settle();
+    expect(cart.training, isFalse);
+    expect(cart.lines.single.qty, 2);
+    expect(find.textContaining('MODE LATIHAN'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));

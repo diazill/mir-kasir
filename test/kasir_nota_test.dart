@@ -220,6 +220,69 @@ void main() {
     await cart.attachStore(MemoryCartStore());
   });
 
+  group('mode latihan', () {
+    test('nota asli disisihkan; transaksi latihan tidak ke server; matikan → nota asli kembali', () async {
+      CartController.localReceipts = false;
+      final s = _Server((o) => _json(_detail(), 201));
+      final store = MemoryCartStore();
+      await cart.attachStore(store);
+      cart.pos = ApiPosService(_api(s));
+      addTearDown(() {
+        cart.pos = null;
+        CartController.localReceipts = true;
+        cart.stopTraining();
+      });
+
+      cart.add(_bekatul, _kg, 3);
+      cart.hold(label: 'Pak Budi');
+      cart.add(_jagung, _kg, 2);
+      final saved = store.data;
+
+      cart.startTraining();
+      expect(cart.training, isTrue);
+      expect(cart.isEmpty, isTrue);
+      expect(cart.held, isEmpty);
+
+      cart.add(_bekatul, _sack, 1);
+      // Batas stok tetap berlaku di latihan.
+      expect(cart.add(_bekatul, _sack, 5), isNotNull);
+      final r = await cart.submit(paid: 300000);
+      expect(s.requests, isEmpty);
+      expect(r.training, isTrue);
+      expect(r.number, 'LATIHAN-0001');
+      expect(r.total, 285000);
+      expect(r.change, 15000);
+      // Penyimpanan HP tidak tersentuh selama latihan.
+      expect(store.data, saved);
+
+      cart.add(_jagung, _kg, 1);
+      cart.stopTraining();
+      expect(cart.training, isFalse);
+      expect(cart.lines.single.product.name, 'Jagung');
+      expect(cart.lines.single.qty, 2);
+      expect(cart.held.single.label, 'Pak Budi');
+      expect(cart.lastReceipt, isNull);
+      await cart.attachStore(MemoryCartStore());
+    });
+
+    test('struk latihan dicetak dengan tanda LATIHAN', () {
+      final r = Receipt(
+        number: 'LATIHAN-0001',
+        time: DateTime(2026, 12, 11, 9),
+        customer: walkIn,
+        method: PayMethod.tunai,
+        lines: const [ReceiptLine('Bekatul', '1 Karung', 285000, price: 285000)],
+        total: 285000,
+        paid: 300000,
+        training: true,
+      );
+      final text = latin1.decode(receiptBytes(r, store: const StoreInfo()), allowInvalid: true);
+      expect(text, contains('*** LATIHAN ***'));
+      expect(text, contains('BUKAN BUKTI PEMBAYARAN'));
+      expect(text, contains('LATIHAN-0001'));
+    });
+  });
+
   group('struk', () {
     test('detail nota dari server untuk cetak ulang', () async {
       final s = _Server((o) => _json(_detail()));

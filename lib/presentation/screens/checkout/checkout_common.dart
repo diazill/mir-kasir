@@ -69,11 +69,13 @@ Future<void> saveTransaction(BuildContext context, {required int paid}) async {
     return;
   }
   if (!context.mounted) return;
-  // Nota masuk server: penjualan hari ini dan stok berubah.
-  context.read<SalesCubit>().load();
-  context.read<CatalogCubit>().load();
-  final wh = context.read<WarehouseCubit>();
-  if (wh.state.loadedAt != null) wh.refreshIfStale(maxAge: Duration.zero);
+  // Nota masuk server: penjualan hari ini dan stok berubah (mode latihan: tidak ada yang berubah).
+  if (!(CartController.instance.lastReceipt?.training ?? false)) {
+    context.read<SalesCubit>().load();
+    context.read<CatalogCubit>().load();
+    final wh = context.read<WarehouseCubit>();
+    if (wh.state.loadedAt != null) wh.refreshIfStale(maxAge: Duration.zero);
+  }
   Navigator.of(context, rootNavigator: true).pop();
   context.go('/receipt');
 }

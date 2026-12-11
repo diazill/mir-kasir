@@ -5,6 +5,11 @@ Versi terbaru di paling atas. Format judul versi: `## 1.2.0 — 2026-12-31` (dib
 
 ## Belum dirilis
 
+## 1.3.0 — 2026-12-11
+
+- **Mode latihan** (khusus owner dan admin, di Pengaturan → Latihan): coba jual dari scan sampai cetak struk tanpa mengubah stok, riwayat, atau laporan. Cocok untuk tes dan demo ke pegawai. Selama menyala ada pita oranye "MODE LATIHAN" di atas layar, dan struk dicetak dengan tanda "LATIHAN, bukan bukti pembayaran". Nota asli disimpan dulu dan kembali utuh saat mode dimatikan. Mode ini mati sendiri saat aplikasi ditutup atau keluar akun. Jangan dipakai untuk pembeli sungguhan.
+- Layar Jual: pemberitahuan (nota ditahan/dilanjutkan, stok kurang) tidak lagi menutupi tombol Tahan dan Bayar.
+
 ## 1.2.0 — 2026-12-10
 
 **Penting, sekali saja:** pasang versi ini secara manual (cukup timpa, tidak perlu hapus aplikasi lama). Mulai versi berikutnya, pembaruan cukup lewat tombol **Perbarui sekarang** di Beranda.

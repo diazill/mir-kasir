@@ -104,198 +104,202 @@ class _SellScreenState extends State<SellScreen> {
     final firstLoad =
         !catalog.hasData && catalog.status != CatalogStatus.ready && catalog.status != CatalogStatus.failure;
 
-    return BlocListener<CatalogCubit, CatalogState>(
-      // Muat ulang gagal tapi data lama masih ada: cukup beri tahu, daftar tetap tampil.
-      listenWhen: (a, b) => b.status == CatalogStatus.failure && b.hasData && a.status != b.status,
-      listener: (context, state) => ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(state.error?.message ?? 'Produk gagal dimuat ulang.'))),
-      child: ListenableBuilder(
-        listenable: cart,
-        builder: (context, _) {
-          final items = _results(catalog.products, category);
-          // Layar lebar: isi di tengah (maks MirLayout.maxContent), produk 2–3 kolom.
-          final screenW = MediaQuery.sizeOf(context).width;
-          final pad = MirLayout.hPadding(screenW);
-          final cols = MirLayout.columns(screenW - pad.horizontal);
-          final rows = MirLayout.chunk(items, cols);
-          return Scaffold(
-            body: SafeArea(
-              bottom: false,
-              child: Stack(
-                children: [
-                  Column(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s8, pad.right, 0),
-                        child: MirGreetingHeader(
-                          // Pilih pelanggan ditunda pemilik (harga langganan dan bon belum dipakai).
-                          caption: 'Cari atau scan barang',
-                          title: 'Jual',
-                          trailing: [
-                            MirModeSwitch(
-                              mode: appMode.value,
-                              onTap: allowedModes.value.length > 1 ? () => _switchMode(appMode.value) : null,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s12, pad.right, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _search,
-                                onChanged: (v) => setState(() => _query = v),
-                                textInputAction: TextInputAction.search,
-                                decoration: InputDecoration(
-                                  hintText: 'Cari nama atau merek',
-                                  prefixIcon: const Icon(Icons.search_rounded),
-                                  fillColor: MirPalette.card,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                                  suffixIcon: _query.isEmpty
-                                      ? null
-                                      : IconButton(
-                                          tooltip: 'Hapus pencarian',
-                                          icon: const Icon(Icons.close_rounded),
-                                          onPressed: () => setState(() {
-                                            _search.clear();
-                                            _query = '';
-                                          }),
-                                        ),
-                                ),
+    // Pesan (nota ditahan/dilanjutkan, stok kurang) muncul di atas bilah total, tidak menutupi Tahan/Bayar.
+    return CartToastLift(
+      lift: 92,
+      child: BlocListener<CatalogCubit, CatalogState>(
+        // Muat ulang gagal tapi data lama masih ada: cukup beri tahu, daftar tetap tampil.
+        listenWhen: (a, b) => b.status == CatalogStatus.failure && b.hasData && a.status != b.status,
+        listener: (context, state) => ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(state.error?.message ?? 'Produk gagal dimuat ulang.'))),
+        child: ListenableBuilder(
+          listenable: cart,
+          builder: (context, _) {
+            final items = _results(catalog.products, category);
+            // Layar lebar: isi di tengah (maks MirLayout.maxContent), produk 2–3 kolom.
+            final screenW = MediaQuery.sizeOf(context).width;
+            final pad = MirLayout.hPadding(screenW);
+            final cols = MirLayout.columns(screenW - pad.horizontal);
+            final rows = MirLayout.chunk(items, cols);
+            return Scaffold(
+              body: SafeArea(
+                bottom: false,
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s8, pad.right, 0),
+                          child: MirGreetingHeader(
+                            // Pilih pelanggan ditunda pemilik (harga langganan dan bon belum dipakai).
+                            caption: 'Cari atau scan barang',
+                            title: 'Jual',
+                            trailing: [
+                              MirModeSwitch(
+                                mode: appMode.value,
+                                onTap: allowedModes.value.length > 1 ? () => _switchMode(appMode.value) : null,
                               ),
-                            ),
-                            const SizedBox(width: MirSpace.s8),
-                            Tooltip(
-                              message: 'Scan barcode',
-                              child: MirPressable(
-                                onTap: () => context.push('/scanner'),
-                                color: cs.primary,
-                                shape: RoundedRectangleBorder(borderRadius: MirRadius.mediaAll),
-                                semanticLabel: 'Scan barcode',
-                                child: SizedBox(
-                                  width: 52,
-                                  height: 52,
-                                  child: Icon(Icons.qr_code_scanner_rounded, color: cs.onPrimary),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Nota yang ditahan (pelanggan masih memilih barang).
-                      HeldNotesStrip(padding: pad),
-                      SizedBox(
-                        height: 60,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: pad,
-                          itemCount: cats.length + (firstLoad ? 1 : 0),
-                          separatorBuilder: (_, _) => const SizedBox(width: MirSpace.s8),
-                          itemBuilder: (_, i) => i >= cats.length
-                              ? const Center(child: MirSkeletonChips())
-                              : Center(
-                                  child: FilterChip(
-                                    label: Text(cats[i]),
-                                    selected: category == cats[i],
-                                    onSelected: (_) => setState(() => _category = cats[i]),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      Expanded(
-                        child: !catalog.hasData && catalog.status == CatalogStatus.failure
-                            ? MirErrorState(
-                                title: 'Produk belum bisa dimuat',
-                                message: catalog.error?.message ?? 'Coba lagi.',
-                                code: catalog.error?.code,
-                                onRetry: () => context.read<CatalogCubit>().load(),
-                              )
-                            : firstLoad
-                            ? MirSkeletonList(
-                                label: 'Memuat produk',
-                                padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, MirSpace.s24),
-                              )
-                            : items.isEmpty && catalog.products.isEmpty
-                            ? MirEmptyState(
-                                icon: Icons.inventory_2_outlined,
-                                title: 'Belum ada produk',
-                                message: 'Produk aktif di admin akan muncul di sini.',
-                                actionLabel: 'Muat ulang',
-                                onAction: () => context.read<CatalogCubit>().load(),
-                              )
-                            : items.isEmpty
-                            ? MirEmptyState(
-                                icon: Icons.search_off_rounded,
-                                title: 'Produk tidak ketemu',
-                                message: 'Coba kata lain, atau scan barcode di kemasan.',
-                                actionLabel: 'Scan barcode',
-                                onAction: () => context.push('/scanner'),
-                              )
-                            : RefreshIndicator(
-                                onRefresh: () => context.read<CatalogCubit>().load(),
-                                child: ListView.separated(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: EdgeInsets.fromLTRB(
-                                    pad.left,
-                                    0,
-                                    pad.right,
-                                    cart.isEmpty ? MirSpace.s24 : 120,
-                                  ),
-                                  itemCount: rows.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: MirSpace.s12),
-                                  itemBuilder: (_, i) => MirTileRow(
-                                    columns: cols,
-                                    children: [for (final p in rows[i]) _row(context, cart, p)],
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                  // Kartu total naik dari bawah saat barang pertama masuk.
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: MirRiseIn(
-                      visible: !cart.isEmpty,
-                      // Latar pudar ke warna kanvas agar baris produk tidak
-                      // terlihat di sela kartu total dan dock.
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [MirPalette.canvas.withValues(alpha: 0), MirPalette.canvas],
-                            stops: const [0, 0.35],
+                            ],
                           ),
                         ),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s16, pad.right, MirSpace.s8),
-                          // Di layar lebar bilah total tidak memanjang: maks 640, di tengah.
-                          child: MirCentered(
-                            maxWidth: 640,
-                            child: _TotalBar(
-                              count: cart.itemCount,
-                              total: cart.previewTotal,
-                              label: cart.activeLabel,
-                              onOpen: () => context.push('/cart'),
-                              onHold: cart.isEmpty ? null : () => holdCurrentNote(context),
-                              onPay: cart.isEmpty ? null : () => context.push('/checkout'),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s12, pad.right, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _search,
+                                  onChanged: (v) => setState(() => _query = v),
+                                  textInputAction: TextInputAction.search,
+                                  decoration: InputDecoration(
+                                    hintText: 'Cari nama atau merek',
+                                    prefixIcon: const Icon(Icons.search_rounded),
+                                    fillColor: MirPalette.card,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                    suffixIcon: _query.isEmpty
+                                        ? null
+                                        : IconButton(
+                                            tooltip: 'Hapus pencarian',
+                                            icon: const Icon(Icons.close_rounded),
+                                            onPressed: () => setState(() {
+                                              _search.clear();
+                                              _query = '';
+                                            }),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: MirSpace.s8),
+                              Tooltip(
+                                message: 'Scan barcode',
+                                child: MirPressable(
+                                  onTap: () => context.push('/scanner'),
+                                  color: cs.primary,
+                                  shape: RoundedRectangleBorder(borderRadius: MirRadius.mediaAll),
+                                  semanticLabel: 'Scan barcode',
+                                  child: SizedBox(
+                                    width: 52,
+                                    height: 52,
+                                    child: Icon(Icons.qr_code_scanner_rounded, color: cs.onPrimary),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Nota yang ditahan (pelanggan masih memilih barang).
+                        HeldNotesStrip(padding: pad),
+                        SizedBox(
+                          height: 60,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: pad,
+                            itemCount: cats.length + (firstLoad ? 1 : 0),
+                            separatorBuilder: (_, _) => const SizedBox(width: MirSpace.s8),
+                            itemBuilder: (_, i) => i >= cats.length
+                                ? const Center(child: MirSkeletonChips())
+                                : Center(
+                                    child: FilterChip(
+                                      label: Text(cats[i]),
+                                      selected: category == cats[i],
+                                      onSelected: (_) => setState(() => _category = cats[i]),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        Expanded(
+                          child: !catalog.hasData && catalog.status == CatalogStatus.failure
+                              ? MirErrorState(
+                                  title: 'Produk belum bisa dimuat',
+                                  message: catalog.error?.message ?? 'Coba lagi.',
+                                  code: catalog.error?.code,
+                                  onRetry: () => context.read<CatalogCubit>().load(),
+                                )
+                              : firstLoad
+                              ? MirSkeletonList(
+                                  label: 'Memuat produk',
+                                  padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, MirSpace.s24),
+                                )
+                              : items.isEmpty && catalog.products.isEmpty
+                              ? MirEmptyState(
+                                  icon: Icons.inventory_2_outlined,
+                                  title: 'Belum ada produk',
+                                  message: 'Produk aktif di admin akan muncul di sini.',
+                                  actionLabel: 'Muat ulang',
+                                  onAction: () => context.read<CatalogCubit>().load(),
+                                )
+                              : items.isEmpty
+                              ? MirEmptyState(
+                                  icon: Icons.search_off_rounded,
+                                  title: 'Produk tidak ketemu',
+                                  message: 'Coba kata lain, atau scan barcode di kemasan.',
+                                  actionLabel: 'Scan barcode',
+                                  onAction: () => context.push('/scanner'),
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: () => context.read<CatalogCubit>().load(),
+                                  child: ListView.separated(
+                                    physics: const AlwaysScrollableScrollPhysics(),
+                                    padding: EdgeInsets.fromLTRB(
+                                      pad.left,
+                                      0,
+                                      pad.right,
+                                      cart.isEmpty ? MirSpace.s24 : 120,
+                                    ),
+                                    itemCount: rows.length,
+                                    separatorBuilder: (_, _) => const SizedBox(height: MirSpace.s12),
+                                    itemBuilder: (_, i) => MirTileRow(
+                                      columns: cols,
+                                      children: [for (final p in rows[i]) _row(context, cart, p)],
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                    // Kartu total naik dari bawah saat barang pertama masuk.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: MirRiseIn(
+                        visible: !cart.isEmpty,
+                        // Latar pudar ke warna kanvas agar baris produk tidak
+                        // terlihat di sela kartu total dan dock.
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [MirPalette.canvas.withValues(alpha: 0), MirPalette.canvas],
+                              stops: const [0, 0.35],
+                            ),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(pad.left, MirSpace.s16, pad.right, MirSpace.s8),
+                            // Di layar lebar bilah total tidak memanjang: maks 640, di tengah.
+                            child: MirCentered(
+                              maxWidth: 640,
+                              child: _TotalBar(
+                                count: cart.itemCount,
+                                total: cart.previewTotal,
+                                label: cart.activeLabel,
+                                onOpen: () => context.push('/cart'),
+                                onHold: cart.isEmpty ? null : () => holdCurrentNote(context),
+                                onPay: cart.isEmpty ? null : () => context.push('/checkout'),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

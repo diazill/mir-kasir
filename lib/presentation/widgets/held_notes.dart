@@ -5,20 +5,41 @@ import '../../core/design/widgets/mir_widgets.dart';
 import '../../core/utils/format.dart';
 import '../../data/mock/cart_controller.dart';
 
+/// Jarak tambahan pesan singkat dari bawah, untuk layar yang punya bilah melayang di atas dok
+/// (layar Jual: bilah total + Tahan + Bayar). Pesan tidak boleh menutupi tombol itu.
+class CartToastLift extends InheritedWidget {
+  const CartToastLift({super.key, required this.lift, required super.child});
+  final double lift;
+
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CartToastLift>()?.lift ?? 0;
+
+  @override
+  bool updateShouldNotify(CartToastLift old) => old.lift != lift;
+}
+
+SnackBar _snack(BuildContext context, String text) {
+  // Bilah total hanya tampil bila nota berisi.
+  final lift = CartController.instance.isEmpty ? 0.0 : CartToastLift.of(context);
+  return SnackBar(
+    content: Text(text),
+    margin: lift == 0 ? null : EdgeInsets.fromLTRB(MirSpace.s16, 0, MirSpace.s16, lift),
+  );
+}
+
 /// Pesan singkat saat jumlah ditolak (mis. stok tidak cukup). [problem] null = tidak ada apa-apa.
 void showCartProblem(BuildContext context, String? problem) {
   if (problem == null) return;
   HapticFeedback.heavyImpact();
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(problem)));
+    ..showSnackBar(_snack(context, problem));
 }
 
 void _toast(BuildContext context, String text) {
   HapticFeedback.mediumImpact();
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(_snack(context, text));
 }
 
 /// Tahan nota berjalan: pelanggan masih memilih, kasir melayani pelanggan berikutnya.

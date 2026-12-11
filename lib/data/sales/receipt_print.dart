@@ -30,6 +30,16 @@ List<int> receiptBytes(Receipt r, {required StoreInfo store, bool copy = false, 
       ..line('*** SALINAN / CETAK ULANG ***')
       ..bold(false);
   }
+  if (r.training) {
+    p
+      ..feed(1)
+      ..bold(true)
+      ..size(height: 2)
+      ..line('*** LATIHAN ***')
+      ..size()
+      ..line('BUKAN BUKTI PEMBAYARAN')
+      ..bold(false);
+  }
   if (r.cancelled) {
     p
       ..bold(true)
@@ -67,6 +77,12 @@ List<int> receiptBytes(Receipt r, {required StoreInfo store, bool copy = false, 
     ..rule()
     ..align(PosAlign.center)
     ..wrapped(store.footer, maxLines: 3);
+  if (r.training) {
+    p
+      ..bold(true)
+      ..line('*** LATIHAN - TIDAK TERCATAT ***')
+      ..bold(false);
+  }
   if (copy) p.line('Dicetak ${DateFormat('dd/MM/yyyy HH.mm').format(DateTime.now())}');
   // Jarak untuk menyobek kertas.
   p.feed(4);

@@ -20,6 +20,7 @@ import 'data/sales/pos_service.dart';
 import 'data/sales/sales.dart';
 import 'data/sales/store_info.dart';
 import 'data/update/app_update.dart';
+import 'presentation/widgets/training_mode.dart';
 import 'data/warehouse/demo_warehouse_service.dart';
 import 'data/warehouse/warehouse_cubit.dart';
 import 'data/warehouse/warehouse_service.dart';
@@ -131,6 +132,8 @@ class _MirKasirAppState extends State<MirKasirApp> {
           // (satuan, barcode, stok asli dari /sync/catalog).
           listenWhen: (a, b) => b.status == SessionStatus.signedIn && a.session?.token != b.session?.token,
           listener: (context, _) {
+            // Ganti akun: mode latihan tidak boleh terbawa ke staf lain.
+            CartController.instance.stopTraining();
             context.read<CatalogCubit>().load();
             context.read<StoreInfoCubit>().load();
           },
@@ -145,6 +148,9 @@ class _MirKasirAppState extends State<MirKasirApp> {
               theme: MirTheme.light,
               themeMode: ThemeMode.light,
               routerConfig: AppRouter.router,
+              // Pita "MODE LATIHAN" di atas semua layar selama mode latihan menyala.
+              builder: (context, child) =>
+                  TrainingFrame(navigatorKey: AppRouter.router.routerDelegate.navigatorKey, child: child!),
             ),
           ),
         ),

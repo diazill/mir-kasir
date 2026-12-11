@@ -116,7 +116,11 @@ class _CashPaymentScreenState extends State<CashPaymentScreen> {
             ],
             FilledButton(
               onPressed: enough || canPartial ? () => saveTransaction(context, paid: _received) : null,
-              child: Text(canPartial ? 'Simpan · bayar sebagian' : 'Simpan transaksi'),
+              child: Text(
+                CartController.instance.training
+                    ? 'Selesaikan (latihan)'
+                    : (canPartial ? 'Simpan · bayar sebagian' : 'Simpan transaksi'),
+              ),
             ),
           ],
         ),

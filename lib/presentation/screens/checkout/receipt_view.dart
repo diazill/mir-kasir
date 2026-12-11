@@ -10,6 +10,9 @@ import '../../../data/mock/mock_data.dart' show walkIn;
 import '../../../data/sales/receipt_print.dart';
 import '../../../data/sales/store_info.dart';
 
+/// Warna penanda mode latihan (pita atas layar, struk di layar).
+const kTrainingColor = Color(0xFFC2410C);
+
 /// Cetak struk ke printer Bluetooth pilihan (belum memilih → lembar pilih printer).
 /// [copy] = cetak ulang dari riwayat: struk ditandai SALINAN, tidak membuat transaksi baru.
 Future<bool> printReceipt(BuildContext context, Receipt r, {bool copy = false}) {
@@ -49,6 +52,18 @@ class ReceiptCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (r.training) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 6),
+                decoration: BoxDecoration(color: kTrainingColor, borderRadius: BorderRadius.circular(8)),
+                child: const Text(
+                  'LATIHAN · bukan bukti pembayaran',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
             Text(store.name, style: t.titleMedium, textAlign: TextAlign.center),
             if (store.address != null)
               Text(

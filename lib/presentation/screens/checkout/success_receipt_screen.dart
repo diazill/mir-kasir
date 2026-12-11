@@ -57,7 +57,17 @@ class SuccessReceiptScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: Space.md),
-              Text('Transaksi tersimpan', style: t.headlineSmall, textAlign: TextAlign.center),
+              Text(
+                r.training ? 'Transaksi latihan selesai' : 'Transaksi tersimpan',
+                style: t.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              if (r.training)
+                Text(
+                  'Tidak dikirim ke server. Stok dan riwayat tidak berubah.',
+                  style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
               const SizedBox(height: Space.xs),
               Text(
                 '${r.number} · ${jam(r.time)}',
